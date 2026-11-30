@@ -235,9 +235,9 @@
   // logos. With no sponsor the section is left out and only the app mark shows.
   function sponsor(ctx, W, y, d, light, mark) {
     const ink = light ? "#0A1024" : "#FFFFFF";
-    const list = d.sponsor && d.sponsor.show === false ? [] : (d.sponsors || []).map((s, i) => ({ name: s.name || "", img: d.images.sponsors[i] })).filter((s) => s.img || s.name);
+    const list = coSponsors(d);
     if (list.length) {
-      ctx.fillStyle = light ? "rgba(10,16,36,0.6)" : "rgba(255,255,255,0.6)"; font(ctx, 18, 700, BODY); spaced(ctx, list.length > 1 ? "SPONSORS" : "PRESENTED BY", 60, y, 3);
+      ctx.fillStyle = light ? "rgba(10,16,36,0.6)" : "rgba(255,255,255,0.6)"; font(ctx, 18, 700, BODY); spaced(ctx, titleOf(d) ? (list.length > 1 ? "CO-SPONSORS" : "CO-SPONSOR") : list.length > 1 ? "SPONSORS" : "PRESENTED BY", 60, y, 3);
       const maxX = W - 260, gap = 26, lw = list.length > 1 ? Math.min(160, (maxX - 60 - gap * (list.length - 1)) / list.length) : 200;
       let x = 60;
       for (const sp of list) {
@@ -986,19 +986,47 @@
     ctx.drawImage(img, x, y, w, h);
   }
 
-  // Sponsor logos in a row, right-aligned at (x, y): used where the foot is taken by the card itself.
+  // The tournament's sponsors split in two: the title sponsor (one, marked title) goes big in a top
+  // corner, opposite the tournament logo; the co-sponsors go along the foot.
+  function sponsorList(d) {
+    return d.sponsor && d.sponsor.show === false ? [] : (d.sponsors || []).map((s, i) => ({ name: s.name || "", img: d.images.sponsors[i], title: !!s.title })).filter((s) => s.img || s.name);
+  }
+  // Inside a sponsor frame the card draws no sponsors of its own: the frame has them all.
+  const coSponsors = (d) => (d.framed ? [] : sponsorList(d).filter((s) => !s.title));
+  const titleOf = (d) => sponsorList(d).find((s) => s.title) || null;
+
+  // The title sponsor's logo fitted in the box (x, y, w, h), against its right or left edge.
+  // With no logo its name is written instead. Returns the width used (0 when there's no title sponsor).
+  function titleSponsor(ctx, d, x, y, w, h, align, ink) {
+    const sp = titleOf(d);
+    if (!sp) return 0;
+    if (sp.img) {
+      const k = Math.min(w / sp.img.width, h / sp.img.height), iw = sp.img.width * k, ih = sp.img.height * k;
+      const lx = align === "left" ? x : align === "center" ? x + (w - iw) / 2 : x + w - iw;
+      sponsorLogo(ctx, sp.img, lx, y + (h - ih) / 2, iw, ih);
+      return iw;
+    }
+    ctx.fillStyle = ink || "#FFFFFF"; fit(ctx, sp.name.toUpperCase(), w, Math.min(44, h * 0.6), 700);
+    const tw = ctx.measureText(sp.name.toUpperCase()).width;
+    text(ctx, sp.name.toUpperCase(), align === "left" ? x : align === "center" ? x + (w - tw) / 2 : x + w - tw, y + h / 2 + 14);
+    return tw;
+  }
+
+  // Co-sponsor logos in a row at (x, y), left, right or centre aligned: used where the foot is taken by the card itself.
   function sponsorRow(ctx, d, x, y, align, dim) {
-    const list = d.sponsor && d.sponsor.show === false ? [] : (d.sponsors || []).map((s, i) => ({ name: s.name || "", img: d.images.sponsors[i] })).filter((s) => s.img || s.name);
+    const list = coSponsors(d);
     if (!list.length) return;
     ctx.fillStyle = dim; font(ctx, 15, 700, BODY);
-    const items = list.map((sp) => sp.img ? { img: sp.img, w: Math.min(140 / sp.img.width, 40 / sp.img.height) * sp.img.width } : { name: sp.name.toUpperCase(), w: (font(ctx, 24, 700), ctx.measureText(sp.name.toUpperCase()).width) });
+    const LH = 52, LW = 170;
+    const items = list.map((sp) => sp.img ? { img: sp.img, w: Math.min(LW / sp.img.width, LH / sp.img.height) * sp.img.width } : { name: sp.name.toUpperCase(), w: (font(ctx, 24, 700), ctx.measureText(sp.name.toUpperCase()).width) });
     const pad = (it) => (it.img && it.img.plate ? 16 : 0);
     const total = items.reduce((a, it) => a + it.w + pad(it), 0) + 20 * (items.length - 1);
     let cx = align === "right" ? x - total : align === "center" ? x - total / 2 : x;
-    ctx.fillStyle = dim; font(ctx, 15, 700, BODY); spaced(ctx, list.length > 1 ? "SPONSORS" : "PRESENTED BY", x, y, 3, align === "right" ? "right" : align === "center" ? "center" : "left");
+    const word = titleOf(d) ? (list.length > 1 ? "CO-SPONSORS" : "CO-SPONSOR") : list.length > 1 ? "SPONSORS" : "PRESENTED BY";
+    ctx.fillStyle = dim; font(ctx, 15, 700, BODY); spaced(ctx, word, x, y, 3, align === "right" ? "right" : align === "center" ? "center" : "left");
     for (const it of items) {
-      if (it.img) { const k = it.w / it.img.width; sponsorLogo(ctx, it.img, cx + pad(it) / 2, y + 12 + (40 - it.img.height * k) / 2, it.w, it.img.height * k); }
-      else { ctx.fillStyle = "#FFFFFF"; font(ctx, 24, 700); text(ctx, it.name, cx, y + 42); }
+      if (it.img) { const k = it.w / it.img.width; sponsorLogo(ctx, it.img, cx + pad(it) / 2, y + 12 + (LH - it.img.height * k) / 2, it.w, it.img.height * k); }
+      else { ctx.fillStyle = "#FFFFFF"; font(ctx, 24, 700); text(ctx, it.name, cx, y + 48); }
       cx += it.w + pad(it) + 20;
     }
   }
@@ -1432,7 +1460,7 @@
     const sm = d.summary, story = H > 1500, { P, acc, BG } = xiBackground(ctx, W, H, d);
     const inns = sm.innings.slice(0, 2), n = Math.max(1, Math.min(story ? 5 : 4, Math.max(...inns.map((x) => Math.max(x.batters.length, x.bowlers.length)), 1)));
     ctx.save(); ctx.strokeStyle = "rgba(255,255,255,0.035)"; ctx.lineWidth = 2; for (let i = -H; i < W; i += 34) { ctx.beginPath(); ctx.moveTo(i, H); ctx.lineTo(i + H * 0.5, 0); ctx.stroke(); } ctx.restore();
-    const dy = story ? 90 : 0, sp = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false) ? 70 : 0;
+    const dy = story ? 90 : 0, sp = coSponsors(d).length ? 70 : 0;
     const barH = 84, barY = H - 60 - sp - barH - (story ? 70 : 0);
     return { sm, story, P, acc, BG, inns, n, dy, sp, barH, barY };
   }
@@ -1615,7 +1643,7 @@
     if (italic) { ctx.fillStyle = mix(P.deep, "#000000", 0.3); ctx.fillText(title, 6, 8); const gt = ctx.createLinearGradient(0, -110, 0, 0); gt.addColorStop(0, "#FFFFFF"); gt.addColorStop(1, mix("#FFFFFF", acc, 0.35)); ctx.fillStyle = gt; }
     else ctx.fillStyle = "#FFFFFF";
     ctx.fillText(title, 0, 0); ctx.restore();
-    const spons = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false);
+    const spons = coSponsors(d).length > 0;
     if (spons) sponsorRow(ctx, d, 50, H - 86, "left", "rgba(255,255,255,0.6)");
     return { P, acc, BG, hy, line, bottom: H - (spons ? 100 : 50) };
   }
@@ -2060,7 +2088,7 @@
     const g = ctx.createLinearGradient(-s * 0.6, -s * 0.8, s * 0.6, 0); g.addColorStop(0, "#FFFFFF"); g.addColorStop(0.55, mix("#FFFFFF", acc, 0.3)); g.addColorStop(1, acc); ctx.fillStyle = g; ctx.fillText("VS", 0, 0); ctx.restore();
   }
   // Sponsors along the foot (bottom left unless told otherwise); returns the height to keep clear for them.
-  function vsSponsors(ctx, d, H, x, align, y) { const on = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false); if (on) sponsorRow(ctx, d, x == null ? 50 : x, y == null ? H - 86 : y, align || "left", "rgba(255,255,255,0.6)"); return on ? 70 : 0; }
+  function vsSponsors(ctx, d, H, x, align, y) { const on = coSponsors(d).length > 0; if (on) sponsorRow(ctx, d, x == null ? 50 : x, y == null ? H - 86 : y, align || "left", "rgba(255,255,255,0.6)"); return on ? 70 : 0; }
 
   // Each half of the card in its team's colours, the captains standing large, VS on the seam.
   function drawVsClash(ctx, W, H, th, d) {
@@ -2080,7 +2108,7 @@
     vsTitle(ctx, W, d, 66 + dy * 0.6, acc, P);
     if (caps.some(Boolean)) v.teams.forEach((t, k) => logo(ctx, d.images.teams[k], t, k ? W - 105 : 105, 330 + dy * 0.8, 130));
     vsMark(ctx, W / 2, H * 0.5 + 60 + dy * 0.2, 230, acc, P);
-    const sp = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false) ? 70 : 0, bt = H - 430 - sp;
+    const sp = coSponsors(d).length ? 70 : 0, bt = H - 430 - sp;
     const bot = ctx.createLinearGradient(0, bt, 0, H); bot.addColorStop(0, "rgba(0,0,0,0)"); bot.addColorStop(0.45, "rgba(0,0,0,0.6)"); bot.addColorStop(1, "rgba(0,0,0,0.85)"); ctx.fillStyle = bot; ctx.fillRect(0, bt, W, H - bt);
     v.teams.forEach((t, k) => {
       const nm = (t.name || "").toUpperCase(), X = k ? W - 50 : 50; ctx.fillStyle = "#FFFFFF"; ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 10;
@@ -2100,7 +2128,7 @@
     const v = d.versus, { P, acc, BG } = xiBackground(ctx, W, H, d), dy = (H - 1350) * 0.5, caps = d.images.caps || [];
     v.teams.forEach((t, k) => { const T = teamTones(t, d), g = ctx.createRadialGradient(k ? W : 0, H * 0.5, 40, k ? W : 0, H * 0.5, 700); g.addColorStop(0, rgba(T.base, 0.4)); g.addColorStop(1, rgba(T.base, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); });
     vsTitle(ctx, W, d, 66 + dy * 0.5, acc, P);
-    const sp = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false) ? 70 : 0, pw = (W - 60 - 90) / 2, y0 = 270 + dy * 0.8, ph = Math.min(H > 1500 ? 900 : 640, H - y0 - 330 - sp), sk = 70;
+    const sp = coSponsors(d).length ? 70 : 0, pw = (W - 60 - 90) / 2, y0 = 270 + dy * 0.8, ph = Math.min(H > 1500 ? 900 : 640, H - y0 - 330 - sp), sk = 70;
     v.teams.forEach((t, k) => {
       const T = teamTones(t, d), X = k ? W - 30 - pw : 30;
       ctx.save(); slant(ctx, X, y0, pw, ph, sk); const g = ctx.createLinearGradient(0, y0, 0, y0 + ph); g.addColorStop(0, T.base); g.addColorStop(1, mix(T.deep, "#000000", 0.3)); ctx.fillStyle = g; ctx.shadowColor = rgba(T.base, 0.6); ctx.shadowBlur = 40; ctx.fill(); ctx.restore();
@@ -2127,7 +2155,7 @@
   // One team above the other, split by a band with the date and VS.
   function drawVsStack(ctx, W, H, th, d) {
     const v = d.versus, dy = (H - 1350) * 0.5, { P, acc, BG } = xiBackground(ctx, W, H, d), caps = d.images.caps || [];
-    const sp = (d.sponsors || []).length && !(d.sponsor && d.sponsor.show === false) ? 70 : 0, h0 = 250 + dy * 0.6, h1 = H - 150 - sp, mid = (h0 + h1) / 2, bh = 116;
+    const sp = coSponsors(d).length ? 70 : 0, h0 = 250 + dy * 0.6, h1 = H - 150 - sp, mid = (h0 + h1) / 2, bh = 116;
     v.teams.forEach((t, k) => {
       const T = teamTones(t, d), y = k ? mid : h0, hh = k ? h1 - mid : mid - h0, px = k ? W * 0.28 : W * 0.72;
       ctx.save(); ctx.beginPath(); ctx.rect(0, y, W, hh); ctx.clip();
@@ -2738,6 +2766,49 @@
   }
 
   // Draws a card and resolves with the canvas. `d.urls` lists the images to load first.
+  // The sponsor frame: the card shrunk a little onto a blurred, darkened copy of itself, with a
+  // band across the top (tournament logo on the left, title sponsor on the right, both big) and the
+  // co-sponsors along the bottom.
+  function frame(card, d, W, H) {
+    const story = H > 1500, top = story ? 230 : 172, co = sponsorList(d).filter((s) => !s.title), bot = co.length ? (story ? 150 : 118) : 36;
+    const h = H - top - bot, w = Math.round(W * h / H), x = (W - w) / 2;
+    const cv = canvas(W, H), ctx = cv.getContext("2d");
+    ctx.fillStyle = "#05070C"; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.filter = "blur(36px)"; ctx.drawImage(card, -80, -80, W + 160, H + 160); ctx.restore();
+    ctx.fillStyle = "rgba(4,6,12,0.55)"; ctx.fillRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, top); g.addColorStop(0, "rgba(0,0,0,0.35)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, top);
+    // Top band: tournament logo left, title sponsor right.
+    const lh = top - (story ? 50 : 34), ly = (top - lh) / 2;
+    const tl = d.images.tournament, t = d.tournament || {};
+    let tw = lh;
+    if (tl) { const k = Math.min(lh * 1.6 / tl.width, lh / tl.height); tw = tl.width * k; ctx.drawImage(tl, x, ly + (lh - tl.height * k) / 2, tw, tl.height * k); }
+    else logo(ctx, null, { short: t.short || t.initials || "", c1: t.c1, c2: t.c2 }, x + lh / 2, ly + lh / 2, lh);
+    // "TITLE SPONSOR" sits to the left of the logo, so the logo gets the band's full height.
+    const sw = Math.min(W * 0.4, 440), used = titleSponsor(ctx, d, W - x - sw, ly, sw, lh, "right") || sw;
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, story ? 16 : 14, 700, BODY);
+    spaced(ctx, "TITLE", W - x - used - 22, top / 2 - 4, 3, "right"); spaced(ctx, "SPONSOR", W - x - used - 22, top / 2 + 18, 3, "right");
+    // Middle: the tournament's name, when there's room between the two logos.
+    const mid = W - 2 * x - tw - sw - 80;
+    if (mid > 160 && t.name) { ctx.fillStyle = "rgba(255,255,255,0.88)"; fit(ctx, t.name.toUpperCase(), mid, story ? 30 : 26, 700); text(ctx, t.name.toUpperCase(), x + tw + 30 + mid / 2, top / 2 + 10, "center"); }
+    // The card, with rounded corners and a soft shadow.
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = 40; ctx.shadowOffsetY = 12; ctx.fillStyle = "#000"; roundRect(ctx, x, top, w, h, 22); ctx.fill(); ctx.restore();
+    ctx.save(); roundRect(ctx, x, top, w, h, 22); ctx.clip(); ctx.drawImage(card, x, top, w, h); ctx.restore();
+    // Bottom: co-sponsors, centred and big.
+    if (co.length) {
+      const LH = story ? 80 : 62, LW = Math.min(story ? 240 : 210, (w - 30 * (co.length - 1)) / co.length), y = top + h + (bot - LH) / 2 + 10;
+      const items = co.map((sp) => sp.img ? { img: sp.img, w: Math.min(LW / sp.img.width, LH / sp.img.height) * sp.img.width } : { name: sp.name.toUpperCase(), w: (font(ctx, 30, 700), Math.min(LW, ctx.measureText(sp.name.toUpperCase()).width)) });
+      const pad = (it) => (it.img && it.img.plate ? 16 : 0), total = items.reduce((a, it) => a + it.w + pad(it), 0) + 34 * (items.length - 1);
+      ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, story ? 16 : 14, 700, BODY); spaced(ctx, co.length > 1 ? "CO-SPONSORS" : "CO-SPONSOR", W / 2, y - 12, 3, "center");
+      let cx = (W - total) / 2;
+      for (const it of items) {
+        if (it.img) { const k = it.w / it.img.width; sponsorLogo(ctx, it.img, cx + pad(it) / 2, y + (LH - it.img.height * k) / 2, it.w, it.img.height * k); }
+        else { ctx.fillStyle = "#FFFFFF"; fit(ctx, it.name, it.w, 30, 700); text(ctx, it.name, cx, y + LH / 2 + 11); }
+        cx += it.w + pad(it) + 34;
+      }
+    }
+    return cv;
+  }
+
   async function render(kind, d, size, style) {
     const [W, H] = SIZES[size] || SIZES.post;
     if (!stylesFor(kind).some(([k]) => k === style)) style = stylesFor(kind)[0][0];
@@ -2750,6 +2821,15 @@
     const [tournament, playerImg, sponsors, teams, caps, players] = await Promise.all([loadImg(u.tournament), loadImg(u.player), Promise.all(d.sponsors.map((s) => loadImg(s.url))), Promise.all((u.teams || []).map(loadImg)), Promise.all((u.caps || []).map(loadImg)), Promise.all((u.players || []).map(loadImg))]);
     for (const im of sponsors) if (im && im.plate == null) im.plate = needsPlate(im);
     d.images = { tournament, player: playerImg, sponsors, teams, caps, players };
+    // With a title sponsor the card sits in a sponsor frame: tournament logo and title sponsor across
+    // the top, co-sponsors along the bottom (see frame()); the card itself leaves its sponsor row out.
+    d.framed = !!titleOf(d);
+    const cv = drawCard(kind, d, W, H, style);
+    d.framed = false;
+    return titleOf(d) ? frame(cv, d, W, H) : cv;
+  }
+
+  function drawCard(kind, d, W, H, style) {
     const cv = canvas(W, H), ctx = cv.getContext("2d");
     const th = d.colors ? theme(d.colors[0], d.colors[1]) : theme(d.tournament.c1, d.tournament.c2);
     if (kind === "milestone" || PERF.has(kind)) { (style === "P" ? drawSplit : drawSpotlight)(ctx, W, H, th, d); return cv; }

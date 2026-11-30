@@ -20,7 +20,7 @@
       id: t.id,
       info: { name: t.name, short: t.short_name || "", initials: t.short_name || initialsOf(t.name), c1: t.primary_color, c2: t.secondary_color },
       logo: url("logos", t.logo_path),
-      sponsors: (lg ? lg.sponsorsOf(t) : []).map((sp) => ({ name: sp.name || "", logo: url("logos", sp.logo_path) })),
+      sponsors: (lg ? lg.sponsorsOf(t) : []).map((sp) => ({ name: sp.name || "", logo: url("logos", sp.logo_path), title: !!sp.title })),
     };
   }
 
@@ -49,7 +49,7 @@
 
   // The tournament's own sponsors (from its settings) and then this device's.
   function sponsorsFor(ti) {
-    const own = (ti.sponsors || []).filter((sp) => sp.logo || sp.name).map((sp) => ({ name: sp.name, url: sp.logo, from: "tour" }));
+    const own = (ti.sponsors || []).filter((sp) => sp.logo || sp.name).map((sp) => ({ name: sp.name, url: sp.logo, from: "tour", title: sp.title }));
     return own.concat(savedSponsors(ti.id).map((x) => ({ name: "", url: x.url, from: "device", id: x.id })));
   }
 
@@ -734,10 +734,10 @@
   // Sponsors on the card: the tournament's own, plus logos added here (kept on this phone). None means no sponsor section.
   function sponsorBox(c) {
     const list = c.data.sponsors || [];
-    const item = (sp, i) => `<span class="chip sponsor-chip">${sp.url ? `<img src="${esc(sp.url)}" alt="">` : ""}${esc(sp.name || (sp.from === "tour" ? "Tournament sponsor" : `Sponsor ${i + 1}`))}
+    const item = (sp, i) => `<span class="chip sponsor-chip">${sp.url ? `<img src="${esc(sp.url)}" alt="">` : ""}${sp.title ? "★ " : ""}${esc(sp.name || (sp.title ? "Title sponsor" : sp.from === "tour" ? "Tournament sponsor" : `Sponsor ${i + 1}`))}
       <button class="chip-x" data-act="card-sponsor-remove" data-i="${i}" aria-label="Remove sponsor">✕</button></span>`;
     return `<div class="card stack-s"><span class="eyebrow">Sponsors</span>
-      <p class="muted small">${list.length ? "Shown along the bottom of the card." : "No sponsors, so the card has no sponsor section."} The tournament's sponsors are set in its settings and go on every card. Logos added here stay on this phone.</p>
+      <p class="muted small">${list.length ? (list.some((sp) => sp.title) ? "The title sponsor (★) goes big in a top corner; the others go along the bottom." : "Shown along the bottom of the card.") : "No sponsors, so the card has no sponsor section."} The tournament's sponsors are set in its settings and go on every card. Logos added here stay on this phone.</p>
       <div class="chips">${list.map(item).join("")}${list.length < 4 ? `<label class="chip file-btn">+ Add sponsor logo<input type="file" accept="image/*" data-card-sponsor="1" hidden></label>` : ""}</div></div>`;
   }
 
