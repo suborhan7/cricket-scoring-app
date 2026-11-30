@@ -45,7 +45,7 @@ jobs:
         run: |
           npx cap add android
           if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; fi
-          npx @capacitor/assets generate --android --assetPath android-assets --iconBackgroundColor '#0E1A14' --iconBackgroundColorDark '#0E1A14' --splashBackgroundColor '#0E1A14' --splashBackgroundColorDark '#0E1A14'
+          npx @capacitor/assets generate --android --assetPath android-assets --iconBackgroundColor '#070B14' --iconBackgroundColorDark '#070B14' --splashBackgroundColor '#070B14' --splashBackgroundColorDark '#070B14'
           npx cap sync android
       - name: Build
         working-directory: android

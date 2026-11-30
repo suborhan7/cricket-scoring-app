@@ -7,8 +7,8 @@
     "androidScheme": "https",
     "errorPath": "offline.html"
   },
-  "android": { "backgroundColor": "#090C10" },
+  "android": { "backgroundColor": "#070B14" },
   "plugins": {
-    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#090C10", "showSpinner": false }
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#070B14", "showSpinner": false }
   }
 }
