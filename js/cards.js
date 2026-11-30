@@ -2833,19 +2833,21 @@
       const dd = top ? Object.assign({}, d, { tournament: Object.assign({}, d.tournament, { name: "" }), placed: {} }) : Object.assign(d, { placed: {} });
       const inner = drawCard(kind, dd, W, H - top - bot, style), ih = H - top - bot, placed = dd.placed;
       cv = canvas(W, H); const ctx = cv.getContext("2d");
-      ctx.drawImage(inner, 0, top);
-      // The bands continue the poster's own top and bottom edges, a little darker.
+      // No panel: the poster's own top and bottom edges are carried out to the canvas edge, and the poster
+      // fades into them, so the logos sit on the poster itself.
+      if (top) { ctx.save(); ctx.filter = "blur(50px)"; ctx.drawImage(inner, 0, 16, W, 6, -100, -100, W + 200, top + 260); ctx.restore(); }
+      if (bot) { ctx.save(); ctx.filter = "blur(50px)"; ctx.drawImage(inner, 0, ih - 22, W, 6, -100, top + ih - 160, W + 200, bot + 260); ctx.restore(); }
+      const fe = 70, soft = canvas(W, ih), sc = soft.getContext("2d"); sc.drawImage(inner, 0, 0);
+      const m = sc.createLinearGradient(0, 0, 0, ih); m.addColorStop(0, top ? "rgba(0,0,0,0)" : "#000"); m.addColorStop(fe / ih, "#000"); m.addColorStop(1 - fe / ih, "#000"); m.addColorStop(1, bot ? "rgba(0,0,0,0)" : "#000");
+      sc.globalCompositeOperation = "destination-in"; sc.fillStyle = m; sc.fillRect(0, 0, W, ih);
+      ctx.drawImage(soft, 0, top);
       if (top) {
-        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, top); ctx.clip(); ctx.filter = "blur(60px)"; ctx.drawImage(inner, 0, 0, W, 4, -100, -100, W + 200, top + 160); ctx.restore();
-        const g = ctx.createLinearGradient(0, 0, 0, top + 30); g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(0.8, "rgba(0,0,0,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, top + 30);
         const sz = top - (story ? 44 : 36);
         d.placed = {}; tournamentMark(ctx, d, 44, (top - sz) / 2, sz);
         const tw = titleSponsor(ctx, d, W - 44 - 400, (top - sz) / 2, 400, sz, "right"), lx = 44 + sz + 24, rx = W - 44 - tw - 24, nm = (d.tournament.name || "").toUpperCase();
-        if (nm && rx - lx > 160) { ctx.fillStyle = "#FFFFFF"; fit(ctx, nm, rx - lx, story ? 40 : 34, 700); text(ctx, nm, (lx + rx) / 2, top / 2 + (story ? 14 : 12), "center"); }
+        if (nm && rx - lx > 160) { ctx.fillStyle = "rgba(255,255,255,0.85)"; fit(ctx, nm, rx - lx - 40, story ? 30 : 26, 600, BODY); spaced(ctx, nm, (lx + rx) / 2, top / 2 + 10, 6, "center"); }
       }
       if (bot) {
-        ctx.save(); ctx.beginPath(); ctx.rect(0, top + ih, W, bot); ctx.clip(); ctx.filter = "blur(60px)"; ctx.drawImage(inner, 0, ih - 4, W, 4, -100, top + ih - 60, W + 200, bot + 160); ctx.restore();
-        const g = ctx.createLinearGradient(0, H - bot - 30, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.2, "rgba(0,0,0,0.3)"); g.addColorStop(1, "rgba(0,0,0,0.55)"); ctx.fillStyle = g; ctx.fillRect(0, H - bot - 30, W, bot + 30);
         if (!placed.co) sponsorRow(ctx, d, W / 2, H - bot + (story ? 28 : 22), "center", "rgba(255,255,255,0.65)", true);
       }
       d.placed = Object.assign(placed, { logo: placed.logo || !!top, title: placed.title || !!top, co: true });
