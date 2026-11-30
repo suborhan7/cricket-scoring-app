@@ -333,9 +333,17 @@
       const ok = E.availableBowlers(rec.match, s);
       action = pickList(`Over ${Math.floor(inn.legalBalls / rules().ballsPerOver) + 1}: who bowls?`, inn.bowling, ok.length ? ok : t[inn.bowling].players.map((_, i) => i), "pick-bowler");
     } else if (s.next === "ball") action = keypad();
-    else action = `<div class="result"><p class="result-text">${esc(s.result.text)}</p>
-      ${s.result.tie ? `<button class="btn btn-primary btn-big" data-act="super-over">Play a super over</button>` : ""}
-      <button class="btn ${s.result.tie ? "" : "btn-primary btn-big"}" data-act="card">Full scorecard</button><button class="btn btn-ghost" data-act="match-back">All matches</button></div>`;
+    else {
+      // A tie can go to a super over; a tie or no result can also be settled another way (knockouts).
+      const open = s.result.winner == null && (s.result.tie || s.result.noResult);
+      const ko = rec.match.cloud && rec.match.cloud.stage && !["group", "series"].includes(rec.match.cloud.stage);
+      action = `<div class="result"><p class="result-text">${esc(s.result.text)}</p>
+      ${open && ko ? `<p class="muted">Knockout match: a winner is needed to go through.</p>` : ""}
+      ${s.result.tie && open ? `<button class="btn btn-primary btn-big" data-act="super-over">Play a super over</button>` : ""}
+      ${open ? `<button class="btn ${s.result.tie || !ko ? "btn-ghost" : "btn-primary btn-big"}" data-act="sheet" data-k="decide">${s.result.tie ? "Decide another way (boundaries, bowl-out…)" : "Pick who goes through"}</button>` : ""}
+      <button class="btn ${open ? "" : "btn-primary btn-big"}" data-act="card">Full scorecard</button><button class="btn btn-ghost" data-act="match-back">All matches</button>
+      ${rec.events.length ? `<button class="btn btn-ghost" data-act="undo">Undo the last step</button>` : ""}</div>`;
+    }
 
     // The keypad carries Undo and More itself; picking a player still needs them.
     let tools = s.next === "done" || s.next === "ball" ? "" : `<div class="tools">
@@ -456,6 +464,7 @@
         ${bt("penalty", `data-to="bowl"`, `+5 penalty runs to ${esc(t[inn.bowling].name)}`)}
         <span class="eyebrow">Match</span>
         ${inn.superOver ? "" : bt("sheet", `data-k="overs"`, "Rain: cut overs / revised target")}
+        ${inn.second && !inn.superOver ? bt("sheet", `data-k="par"`, "Rain: no more play, decide on par score") : ""}
         ${bt("abandon", "", "Call off: no result")}
         <button class="btn" data-act="handover">Hand over scoring to someone else</button>
         ${rec.match.cloud ? "" : `<button class="btn btn-ghost" data-act="backup-link">Send a backup link</button>`}
@@ -466,9 +475,35 @@
       const left = Math.ceil(inn.legalBalls / rules().ballsPerOver);
       body = `<h2>Cut overs</h2><p class="muted">${inn.second ? "Overs for this chase, and the revised target if the umpires set one." : "New overs per side. The chase gets the same unless you change it then."}</p>
         <div class="stack-s"><label class="field"><span>Overs this innings (now ${E.oversOf(rec.match, inn)})</span><input id="cut-overs" type="number" inputmode="numeric" min="${Math.max(1, left)}" value="${E.oversOf(rec.match, inn)}"></label>
-        ${inn.second ? `<label class="field"><span>Revised target (blank = ${s.innings[0].runs + 1})</span><input id="cut-target" type="number" inputmode="numeric" min="1" value="${inn.target != null ? inn.target : ""}"></label>` : ""}
+        ${inn.second ? `<label class="field"><span>Revised target (blank = ${s.innings[0].runs + 1})</span><input id="cut-target" type="number" inputmode="numeric" min="1" value="${inn.target != null ? inn.target : ""}"></label>
+        <button class="btn btn-ghost" data-act="fair-target">Suggest a target (average run rate)</button>
+        <small class="muted">Suggestion = ${esc(t[s.innings[0].batting].short)}'s runs shared out over the new overs. Using a DLS app or the umpires' sheet? Type their target instead.</small>` : ""}
         <p class="error" id="cut-error" hidden></p>
         <button class="btn btn-primary btn-big" data-act="cut-overs">Save</button></div>`;
+    }
+    if (sheet.kind === "par") {
+      // Rain ends the chase: the result goes by the par score where play stopped.
+      const ru = rules(), min = E.minOversForResult(rec.match), faced = inn.legalBalls / ru.ballsPerOver;
+      const short = faced < min;
+      body = `<h2>Decide on par score</h2><p class="muted">No more play. ${esc(t[inn.batting].name)} are ${inn.runs}-${inn.wickets} after ${E.oversText(inn.legalBalls, ru.ballsPerOver)} overs. Above par wins, level par is a tie.</p>
+        ${short ? `<p class="error">The chase has faced fewer than ${min} over${min === 1 ? "" : "s"}, the usual least for a result. Usually that's a no result (Call off in More).</p>` : ""}
+        <div class="stack-s"><label class="field"><span>Par score at this point</span><input id="par-runs" type="number" inputmode="numeric" min="0" value="${E.parAt(rec.match, s)}"></label>
+        <small class="muted">Filled in by average run rate: ${esc(t[s.innings[0].batting].short)}'s ${s.innings[0].runs} shared over the balls faced so far. Using DLS? Type its par instead.</small>
+        <p class="error" id="par-error" hidden></p>
+        <button class="btn btn-primary btn-big" data-act="par-result">End match on par</button></div>`;
+    }
+    if (sheet.kind === "decide") {
+      // A tie or no result that still needs a winner (knockouts): boundary count, bowl-out, toss or seed.
+      const bc = E.boundaries(s), r = s.result;
+      const how = sheet.how || "boundaries", team = sheet.team != null ? sheet.team : bc[0] !== bc[1] ? (bc[0] > bc[1] ? 0 : 1) : null;
+      const chip = (act, v, label, on) => `<button class="chip ${on ? "on" : ""}" data-act="${act}" data-v="${v}">${label}</button>`;
+      const ways = r.noResult ? [["seed", "Higher seed"], ["toss", "Coin toss"], ["bowlout", "Bowl-out"], ["other", "Other"]]
+        : [["boundaries", "Boundary count"], ["bowlout", "Bowl-out"], ["toss", "Coin toss"], ["seed", "Higher seed"], ["other", "Other"]];
+      body = `<h2>Decide the winner</h2><p class="muted">${esc(r.text)}. If a winner is still needed (a knockout), pick how it was settled and who goes through. It stays a ${r.noResult ? "no result" : "tie"} in the records.</p>
+        <span class="eyebrow">How</span><div class="chips">${ways.map(([v, l]) => chip("dc-how", v, l, (sheet.how || ways[0][0]) === v)).join("")}</div>
+        ${(sheet.how || ways[0][0]) === "boundaries" ? `<p class="small">Boundaries (4s and 6s, super overs too): ${esc(t[0].short)} ${bc[0]}, ${esc(t[1].short)} ${bc[1]}.${bc[0] === bc[1] ? " Level, so use another way." : ""}</p>` : ""}
+        <span class="eyebrow">Winner</span><div class="chips">${[0, 1].map((i) => chip("dc-team", i, esc(t[i].name), team === i)).join("")}</div>
+        <button class="btn btn-primary btn-big" data-act="decide" ${team == null ? "disabled" : ""} data-team="${team == null ? "" : team}" data-how="${sheet.how || ways[0][0]}">Save</button>`;
     }
     if (sheet.kind === "chbowl") {
       // The rest of this over goes to another bowler (not the one who bowled the last over).
@@ -801,6 +836,18 @@
     "run-ran"(d) { push({ t: "ball", runs: +d.n, ran: true }); },
     abandon() { if (confirm("Call this match off with no result? You can undo it.")) push({ t: "abandon", text: "No result" }); },
     "super-over"() { if (confirm("Start a super over? The side that batted second bats first.")) push({ t: "superover" }); },
+    "fair-target"() {
+      const o = parseInt(document.getElementById("cut-overs").value, 10), tEl = document.getElementById("cut-target");
+      if (o >= 1 && tEl) tEl.value = E.fairTarget(rec.match, st(), o);
+    },
+    "par-result"() {
+      const v = document.getElementById("par-runs").value, par = parseInt(v, 10), err = document.getElementById("par-error");
+      if (v === "" || !(par >= 0)) { err.textContent = "Enter the par score."; err.hidden = false; return; }
+      push({ t: "par", par });
+    },
+    "dc-how"(d) { sheet.how = d.v; renderSheet(); },
+    "dc-team"(d) { sheet.team = +d.v; renderSheet(); },
+    decide(d) { if (d.team !== "") push({ t: "decide", team: +d.team, how: d.how }); },
     "cut-overs"() {
       const inn = st().live, o = parseInt(document.getElementById("cut-overs").value, 10);
       const tEl = document.getElementById("cut-target"), tg = tEl && tEl.value !== "" ? parseInt(tEl.value, 10) : null;

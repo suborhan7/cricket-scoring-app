@@ -220,10 +220,55 @@
     checkClose(match, s);
   }
 
+  // Fours and sixes hit by each side, the match and any super overs together (a boundary count decider).
+  function boundaries(s) {
+    const n = [0, 0];
+    for (const inn of allInnings(s)) for (const b of inn.batters) n[inn.batting] += b.fours + b.sixes;
+    return n;
+  }
+
+  // Least overs the chase must face for a rain result: 5 in a 20-over game (ICC), 20 in a 50-over one,
+  // a quarter of the overs in shorter games.
+  function minOversForResult(match) {
+    const op = settings(match).oversPerSide;
+    return op > 20 ? Math.min(20, op) : Math.max(1, Math.ceil(op / 4));
+  }
+
+  // Average run rate method, a simple stand-in for DLS: the chase gets the first innings' runs
+  // in proportion to its overs. parAt gives the runs the chase "should" have after the balls it faced.
+  function fairTarget(match, s, overs) {
+    const a = s.innings[0], bpo = settings(match).ballsPerOver;
+    const firstBalls = oversOf(match, a) * bpo;
+    return Math.floor((a.runs * overs * bpo) / firstBalls) + 1;
+  }
+  function parAt(match, s) {
+    const a = s.innings[0], b = s.live, bpo = settings(match).ballsPerOver;
+    return Math.floor((a.runs * b.legalBalls) / (oversOf(match, a) * bpo));
+  }
+
+  // How a tie or no result was settled, as it reads after the team's name.
+  const DECIDE_HOW = {
+    boundaries: ["won on boundary count", "go through on boundary count"],
+    bowlout: ["won the bowl-out", "go through after a bowl-out"],
+    toss: ["won the toss", "go through on the toss"],
+    seed: ["go through as the higher seed", "go through as the higher seed"],
+    other: ["won", "go through"],
+  };
+
   function apply(match, s, e, index) {
+    if (e.t === "decide") {
+      // A tie (or a no result) that still needs a winner, e.g. a knockout: boundary count, bowl-out,
+      // coin toss or higher seed. The scorer picks the team; the margin stays a tie in the records.
+      if (!s.result || s.result.winner != null || !(s.result.tie || s.result.noResult) || !(e.team === 0 || e.team === 1)) return;
+      const how = DECIDE_HOW[e.how] ? e.how : "other", nr = !!s.result.noResult;
+      const words = `${match.teams[e.team].name} ${DECIDE_HOW[how][nr ? 1 : 0]}`;
+      const text = nr ? `No result (${words})` : s.result.text.endsWith(")") ? s.result.text.replace(/\)$/, `; ${words})`) : `${s.result.text} (${words})`;
+      s.result = Object.assign({}, s.result, { winner: e.team, decided: how, text });
+      return;
+    }
     if (e.t === "superover") {
       // After a tie the side that batted second bats first in the super over (ICC playing conditions).
-      if (!s.result || !s.result.tie) return;
+      if (!s.result || !s.result.tie || s.result.winner != null) return;
       const last = s.live, n = (s.supers || []).length + 1;
       const inn = newInnings(last.batting);
       inn.superOver = n; inn.maxOvers = 1; inn.maxWkts = Math.min(2, maxWickets(match, last.batting));
@@ -259,6 +304,23 @@
       case "dismiss":
         if (["retiredout", "timedout", "runout"].includes(e.kind)) dismissOffBall(match, s, e, index);
         break;
+      case "par": {
+        // Rain ends the chase for good: the result goes by the par score at that point
+        // (worked out by DLS or the average run rate method). Above par wins, level ties.
+        if (!inn.second || inn.superOver || !(e.par >= 0)) break;
+        inn.closed = true; inn.closeReason = "Rain";
+        if (inn.overs.length > 1 && inn.overs[inn.overs.length - 1].length === 0) inn.overs.pop();
+        const T = match.teams, a = s.innings[0], par = Math.floor(e.par), note = ` (rain, par ${par})`;
+        inn.par = par;
+        if (inn.runs > par) {
+          const left = wktsOf(match, inn) - inn.wickets;
+          s.result = { winner: inn.batting, rain: true, text: `${T[inn.batting].name} won by ${left} wicket${left === 1 ? "" : "s"}${note}` };
+        } else if (inn.runs < par) {
+          const by = par - inn.runs;
+          s.result = { winner: a.batting, rain: true, text: `${T[a.batting].name} won by ${by} run${by === 1 ? "" : "s"}${note}` };
+        } else s.result = { winner: null, tie: true, rain: true, text: `Match tied${note}` };
+        break;
+      }
       case "abandon":
         // Called off (rain, light...): no result, 1 point each.
         s.result = { winner: null, noResult: true, text: e.text || "No result" };
@@ -375,7 +437,7 @@
     return out.kind;
   }
 
-  const api = { DEFAULTS, WICKET_KINDS, BOWLER_WICKETS, FREE_HIT_WICKETS, settings, allInnings, oversOf, targetOf, maxOversPerBowler, replay, oversText, maxWickets, availableBatters, availableBowlers, chase, dismissalText };
+  const api = { DEFAULTS, WICKET_KINDS, BOWLER_WICKETS, FREE_HIT_WICKETS, DECIDE_HOW, settings, allInnings, oversOf, targetOf, boundaries, minOversForResult, fairTarget, parAt, maxOversPerBowler, replay, oversText, maxWickets, availableBatters, availableBowlers, chase, dismissalText };
   root.CSA = Object.assign(root.CSA || {}, { engine: api });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

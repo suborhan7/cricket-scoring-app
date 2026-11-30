@@ -467,13 +467,13 @@
     }
     // League only: when every match is played, the top of the table wins.
     if (T.t.kind !== "series" && lg.fmtOf && lg.fmtOf(T.t).type === "league") {
-      if (!T.matches.length || T.matches.some((m) => m.status === "scheduled" || m.status === "live")) return null;
+      if (!T.matches.length || T.matches.some((m) => ["scheduled", "postponed", "live"].includes(m.status))) return null;
       const rows = St.pointsTable(T.teams.map((t) => t.id), T.matches);
       if (rows.length < 2 || (rows[0].pts === rows[1].pts && rows[0].nrr === rows[1].nrr)) return null;
       const last = T.matches[T.matches.length - 1];
       return { id: rows[0].id, result: `Top of the table with ${rows[0].pts} points`, at: last.starts_at, second: rows[1].id, secondResult: `Second in the table with ${rows[1].pts} points` };
     }
-    if (T.t.kind !== "series" || !T.matches.length || T.matches.some((m) => m.status === "scheduled" || m.status === "live")) return null;
+    if (T.t.kind !== "series" || !T.matches.length || T.matches.some((m) => ["scheduled", "postponed", "live"].includes(m.status))) return null;
     const wins = new Map();
     for (const m of T.matches) if (m.winner_team_id) wins.set(m.winner_team_id, (wins.get(m.winner_team_id) || 0) + 1);
     const [top, second] = [...wins.entries()].sort((a, b) => b[1] - a[1]);
@@ -721,7 +721,7 @@
   function whenBox(c) {
     if (c.kind !== "versus" || !c.matchId || !L.tour || !lg.isOrganiser()) return "";
     const m = L.tour.matches.find((x) => x.id === c.matchId);
-    if (!m || m.status !== "scheduled") return "";
+    if (!m || (m.status !== "scheduled" && m.status !== "postponed")) return "";
     const f = c.when || (c.when = { at: localInput(m.starts_at), venue: m.venue || "" });
     return `<div class="card stack-s"><span class="eyebrow">Date, time and ground</span>
       <p class="muted small">Saved to the fixture too, so the match list and match day cards show it.</p>
@@ -824,6 +824,8 @@
       if (at && isNaN(at)) { f.error = "Pick a date and time."; return ui.render(); }
       f.busy = true; f.error = ""; ui.render();
       const upd = { starts_at: at ? at.toISOString() : null, venue: f.venue || null };
+      // A postponed match given a date is back on.
+      if (m.status === "postponed" && at) upd.status = "scheduled";
       const { error } = await sb.from("matches").update(upd).eq("id", m.id);
       f.busy = false;
       if (error) { f.error = lg.errText(error); return ui.render(); }
