@@ -11,6 +11,8 @@
     const who = (team, p) => ({ id: (playerIds && playerIds[team] && playerIds[team][p]) || null, name: match.teams[team].players[p], team });
     return {
       v: 1,
+      // "none": called off and the scorer said no points (the table gives 0 each instead of 1).
+      ...(s.result && s.result.noResult && s.result.points === "none" ? { points: "none" } : {}),
       maxBalls: rules.oversPerSide * rules.ballsPerOver,
       bpo: rules.ballsPerOver,
       innings: s.innings.map((inn, i) => {
@@ -40,8 +42,8 @@
     for (const m of matches) {
       const ids = [m.team1_id, m.team2_id], r = ids.map((id) => rows.get(id));
       if (!r[0] || !r[1]) continue;
-      // No result: 1 point each and no net run rate, even when a knockout went to one side.
-      if (m.status === "abandoned") { r.forEach((x) => { x.p++; x.nr++; x.pts += 1; }); continue; }
+      // No result: 1 point each (0 if the scorer said no points) and no net run rate, even when a knockout went to one side.
+      if (m.status === "abandoned") { const pt = m.summary && m.summary.points === "none" ? 0 : 1; r.forEach((x) => { x.p++; x.nr++; x.pts += pt; }); continue; }
       if (m.status !== "done") continue;
       r.forEach((x) => x.p++);
       if (!m.winner_team_id) r.forEach((x) => { x.t++; x.pts += 1; });

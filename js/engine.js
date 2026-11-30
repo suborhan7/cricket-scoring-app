@@ -259,16 +259,22 @@
     if (e.t === "decide") {
       // A tie (or a no result) that still needs a winner, e.g. a knockout: boundary count, bowl-out,
       // coin toss or higher seed. The scorer picks the team; the margin stays a tie in the records.
-      if (!s.result || s.result.winner != null || !(s.result.tie || s.result.noResult) || !(e.team === 0 || e.team === 1)) return;
+      if (!s.result || s.result.winner != null || s.result.points === "split" || !(s.result.tie || s.result.noResult) || !(e.team === 0 || e.team === 1)) return;
       const how = DECIDE_HOW[e.how] ? e.how : "other", nr = !!s.result.noResult;
       const words = `${match.teams[e.team].name} ${DECIDE_HOW[how][nr ? 1 : 0]}`;
       const text = nr ? `No result (${words})` : s.result.text.endsWith(")") ? s.result.text.replace(/\)$/, `; ${words})`) : `${s.result.text} (${words})`;
       s.result = Object.assign({}, s.result, { winner: e.team, decided: how, text });
       return;
     }
+    if (e.t === "split") {
+      // The scorer chose to share the points after a tie instead of a super over or another decider.
+      if (!s.result || !s.result.tie || s.result.winner != null || s.result.points) return;
+      s.result = Object.assign({}, s.result, { points: "split", text: `${s.result.text} (points shared)` });
+      return;
+    }
     if (e.t === "superover") {
       // After a tie the side that batted second bats first in the super over (ICC playing conditions).
-      if (!s.result || !s.result.tie || s.result.winner != null) return;
+      if (!s.result || !s.result.tie || s.result.winner != null || s.result.points) return;
       const last = s.live, n = (s.supers || []).length + 1;
       const inn = newInnings(last.batting);
       inn.superOver = n; inn.maxOvers = 1; inn.maxWkts = Math.min(2, maxWickets(match, last.batting));
@@ -322,8 +328,10 @@
         break;
       }
       case "abandon":
-        // Called off (rain, light...): no result, 1 point each.
-        s.result = { winner: null, noResult: true, text: e.text || "No result" };
+        // Called off (rain, light...): no result. points "none" when the scorer says the points
+        // aren't shared; otherwise 1 point each.
+        s.result = { winner: null, noResult: true, text: e.points === "none" ? "No result (no points)" : e.text || "No result" };
+        if (e.points === "none" || e.points === "split") s.result.points = e.points;
         break;
       case "overs": {
         // Overs cut during the match (rain). For the chase a revised target can be given (Law 13, playing conditions).

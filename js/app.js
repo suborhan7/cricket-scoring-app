@@ -335,11 +335,13 @@
     } else if (s.next === "ball") action = keypad();
     else {
       // A tie can go to a super over; a tie or no result can also be settled another way (knockouts).
-      const open = s.result.winner == null && (s.result.tie || s.result.noResult);
+      // A tie asks: share the points (ICC: 1 each), a super over, or another decider.
+      const open = s.result.winner == null && (s.result.tie || s.result.noResult) && s.result.points !== "split";
       const ko = rec.match.cloud && rec.match.cloud.stage && !["group", "series"].includes(rec.match.cloud.stage);
       action = `<div class="result"><p class="result-text">${esc(s.result.text)}</p>
       ${open && ko ? `<p class="muted">Knockout match: a winner is needed to go through.</p>` : ""}
-      ${s.result.tie && open ? `<button class="btn btn-primary btn-big" data-act="super-over">Play a super over</button>` : ""}
+      ${s.result.tie && open && !ko ? `<p class="small"><b>Tied. Share the points or play a super over?</b></p><button class="btn btn-primary btn-big" data-act="split">Share the points (1 each)</button>` : ""}
+      ${s.result.tie && open ? `<button class="btn ${ko ? "btn-primary btn-big" : ""}" data-act="super-over">Play a super over</button>` : ""}
       ${open ? `<button class="btn ${s.result.tie || !ko ? "btn-ghost" : "btn-primary btn-big"}" data-act="sheet" data-k="decide">${s.result.tie ? "Decide another way (boundaries, bowl-out…)" : "Pick who goes through"}</button>` : ""}
       <button class="btn ${open ? "" : "btn-primary btn-big"}" data-act="card">Full scorecard</button><button class="btn btn-ghost" data-act="match-back">All matches</button>
       ${rec.events.length ? `<button class="btn btn-ghost" data-act="undo">Undo the last step</button>` : ""}</div>`;
@@ -465,7 +467,7 @@
         <span class="eyebrow">Match</span>
         ${inn.superOver ? "" : bt("sheet", `data-k="overs"`, "Rain: cut overs / revised target")}
         ${inn.second && !inn.superOver ? bt("sheet", `data-k="par"`, "Rain: no more play, decide on par score") : ""}
-        ${bt("abandon", "", "Call off: no result")}
+        ${bt("sheet", `data-k="abandon"`, "Call off: no result")}
         <button class="btn" data-act="handover">Hand over scoring to someone else</button>
         ${rec.match.cloud ? "" : `<button class="btn btn-ghost" data-act="backup-link">Send a backup link</button>`}
         <button class="btn btn-danger" data-act="end-innings">End this innings now</button></div>`;
@@ -480,6 +482,13 @@
         <small class="muted">Suggestion = ${esc(t[s.innings[0].batting].short)}'s runs shared out over the new overs. Using a DLS app or the umpires' sheet? Type their target instead.</small>` : ""}
         <p class="error" id="cut-error" hidden></p>
         <button class="btn btn-primary btn-big" data-act="cut-overs">Save</button></div>`;
+    }
+    if (sheet.kind === "abandon") {
+      // Called off: the scorer says whether the points are shared (ICC: 1 each) or nobody gets any.
+      body = `<h2>Call off: no result</h2><p class="muted">No more play (rain, bad light, ground). Share the points?</p>
+        <div class="stack-s"><button class="btn btn-primary btn-big" data-act="abandon" data-pts="split">Share the points (1 each)</button>
+        <button class="btn" data-act="abandon" data-pts="none">No points for either team</button>
+        <small class="muted">You can undo this from the result screen.</small></div>`;
     }
     if (sheet.kind === "par") {
       // Rain ends the chase: the result goes by the par score where play stopped.
@@ -834,7 +843,8 @@
     "o-by"(d) { sheet.by = d.v; renderSheet(); },
     "o-end"(d) { sheet.end = d.v; renderSheet(); },
     "run-ran"(d) { push({ t: "ball", runs: +d.n, ran: true }); },
-    abandon() { if (confirm("Call this match off with no result? You can undo it.")) push({ t: "abandon", text: "No result" }); },
+    abandon(d) { push({ t: "abandon", text: "No result", points: d.pts === "none" ? "none" : "split" }); },
+    split() { push({ t: "split" }); },
     "super-over"() { if (confirm("Start a super over? The side that batted second bats first.")) push({ t: "superover" }); },
     "fair-target"() {
       const o = parseInt(document.getElementById("cut-overs").value, 10), tEl = document.getElementById("cut-target");
