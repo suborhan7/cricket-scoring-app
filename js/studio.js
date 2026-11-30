@@ -779,7 +779,7 @@
       if (!rec) return;
       // Opening the list from the pad marks this match's milestones and result as seen.
       if (d.from === "score") { rec.cardsSeen = cardNews(rec).total; CSA.store.save(rec); }
-      openList(`${rec.match.teams[0].short} v ${rec.match.teams[1].short} cards`, matchCards(rec), d.from === "score" ? "score" : "card");
+      openList(`${rec.match.teams[0].short} v ${rec.match.teams[1].short} cards`, matchCards(rec), d.from === "score" || d.from === "fan" ? "score" : "card");
     },
     "cards-back"() {
       const back = V.list && V.list.back;
@@ -915,6 +915,15 @@
     return `<button class="cards-strip ${fresh.length ? "new" : ""}" data-act="cards-match" data-from="score">
       <span class="cs-icon" aria-hidden="true">${fresh.length ? "▲" : "★"}</span><span class="cs-text">${esc(text)}</span>
       ${fresh.length ? `<span class="cs-dot">${fresh.length}</span>` : ""}<span class="chev" aria-hidden="true">›</span></button>`;
+  };
+
+  // On the watch-only match page (a media manager, a finished match, or a player or captain of either
+  // side), the same strip opens this match's cards. Plain fans don't get it.
+  ui.fanExtra = (rec) => {
+    if (!lg || !lg.canCards || !lg.canCards(rec)) return "";
+    const n = cardNews(rec).total;
+    return `<button class="cards-strip" data-act="cards-match" data-from="fan">
+      <span class="cs-icon" aria-hidden="true">★</span><span class="cs-text">Cards for this match${n ? ` · ${n} ready` : ""}</span><span class="chev" aria-hidden="true">›</span></button>`;
   };
 
   // Straight from a fixture to its announcement card.

@@ -635,6 +635,15 @@
   }
 
   const isOrganiser = () => L.tour && L.tour.roles.includes("organiser");
+  // Who can open a match's cards: anyone with a role in the tournament (organiser, scorer, media
+  // manager), a player in either XI, and whoever runs or captains either team.
+  const canCards = (rec) => {
+    if (!L.user || !rec || !rec.match.cloud) return false;
+    if (L.tour && L.tour.id === rec.match.cloud.tournamentId && (L.tour.roles || []).length) return true;
+    const c = rec.match.cloud, ids = [].concat(...(c.playerIds || []));
+    if (L.me && ids.includes(L.me.id)) return true;
+    return (L.myTeams || []).some((t) => t.manage && (c.teamIds || []).includes(t.id));
+  };
   // Organisers and scorers score every match; someone handed a match scores just that one.
   const canScore = () => L.tour && (L.tour.roles.includes("organiser") || L.tour.roles.includes("scorer") || (L.tour.scoreMatches || []).includes(L.tour.curMatch));
   const teamById = (id) => (L.tour.teams || []).find((x) => x.id === id) || { name: "Team", short_name: "?" };
@@ -2103,7 +2112,7 @@
   });
 
   // Shared with squad.js (team and player pages).
-  CSA.league = { sb, L, form, field, status, bar, badge, publicUrl, sponsorsOf, errText, shrink, upload, logoPicker, colorPair,
+  CSA.league = { canCards, sb, L, form, field, status, bar, badge, publicUrl, sponsorsOf, errText, shrink, upload, logoPicker, colorPair,
     openTour, isOrganiser, teamById, rerender, onScreen, needUser, parsePlayers, addPlayers, shareUrl, SHARE_ICON, EDIT_ICON,
     openMatch, regClosed, groupField, fmtOf, feedHtml, loadFeed, loadMine, loadMe, loadMyTeams, deleteBox, shareLink, TEAM_COLS };
 
