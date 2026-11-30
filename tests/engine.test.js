@@ -328,3 +328,42 @@ test("no-ball worth 2 and wides worth 0 when the match says so", () => {
   assert.equal(inn.runs, 2);
   assert.equal(inn.legalBalls, 0);
 });
+
+test("rain ends the chase: the par score decides it, level par is a tie", () => {
+  const m = match({ oversPerSide: 2, maxOversPerBowler: 1 });
+  const inn2 = [{ t: "openers", striker: 0, nonStriker: 1, bowler: 0 }];
+  const base = [...start, ...over6(2), { t: "bowler", bowler: 1 }, ...over6(2), ...inn2, ball(1), ball(1), ball(1)];
+  let s = E.replay(m, base);
+  // 24 off 12 balls: after 3 balls the average-run-rate par is 6, and 5 off 1 over is the fair target.
+  assert.equal(E.parAt(m, s), 6);
+  assert.equal(E.fairTarget(m, s, 1), 13);
+  s = E.replay(m, [...base, { t: "par", par: 2 }]);
+  assert.equal(s.result.winner, 1);
+  assert.match(s.result.text, /Lions won by 10 wickets \(rain, par 2\)/);
+  s = E.replay(m, [...base, { t: "par", par: 6 }]);
+  assert.equal(s.result.winner, 0);
+  assert.match(s.result.text, /Tigers won by 3 runs \(rain, par 6\)/);
+  s = E.replay(m, [...base, { t: "par", par: 3 }]);
+  assert.equal(s.result.tie, true);
+  assert.equal(s.live.closeReason, "Rain");
+  // Not allowed in the first innings.
+  assert.equal(E.replay(m, [...start, ball(1), { t: "par", par: 0 }]).result, null);
+});
+
+test("a tie or no result can be settled: boundary count, bowl-out, toss or seed", () => {
+  const m = match({ oversPerSide: 1 });
+  const tie = [...start, ...over6(1), { t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ...over6(1)];
+  let s = E.replay(m, [...tie, { t: "decide", team: 1, how: "bowlout" }]);
+  assert.equal(s.result.winner, 1);
+  assert.equal(s.result.tie, true);
+  assert.equal(s.result.text, "Match tied (Lions won the bowl-out)");
+  // Once decided, no super over and no second decider.
+  assert.equal(E.replay(m, [...tie, { t: "decide", team: 1, how: "bowlout" }, { t: "superover" }]).result.winner, 1);
+  assert.equal(E.replay(m, [...tie, { t: "decide", team: 1, how: "toss" }, { t: "decide", team: 0, how: "toss" }]).result.winner, 1);
+  s = E.replay(m, [...start, ball(4), { t: "abandon" }, { t: "decide", team: 0, how: "seed" }]);
+  assert.equal(s.result.noResult, true);
+  assert.equal(s.result.text, "No result (Tigers go through as the higher seed)");
+  // A match with a winner can't be "decided" again.
+  assert.equal(E.replay(m, [...start, ...over6(1), { t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ball(6), ball(6), { t: "decide", team: 0 }]).result.winner, 1);
+  assert.deepEqual(E.boundaries(E.replay(m, [...start, ball(4), ball(6), { t: "ball", runs: 4, ran: true }])), [2, 0]);
+});

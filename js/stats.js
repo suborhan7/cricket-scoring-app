@@ -13,10 +13,17 @@
       v: 1,
       maxBalls: rules.oversPerSide * rules.ballsPerOver,
       bpo: rules.ballsPerOver,
-      innings: s.innings.map((inn) => ({
-        team: inn.batting, runs: inn.runs, wickets: inn.wickets, balls: inn.legalBalls,
-        allOut: inn.closeReason === "All out",
-      })),
+      innings: s.innings.map((inn, i) => {
+        // max: the balls this innings was allowed after any rain cut (an all-out side counts them all).
+        const x = { team: inn.batting, runs: inn.runs, wickets: inn.wickets, balls: inn.legalBalls,
+          allOut: inn.closeReason === "All out", max: E.oversOf(match, inn) * rules.ballsPerOver };
+        // Net run rate after rain (ICC): with a revised target the side batting first counts as
+        // target - 1 off the chase's overs; with a par result, the par off the balls the chase faced.
+        const b = s.innings[1];
+        if (i === 0 && b && b.par != null) x.nrr = { runs: b.par, balls: b.legalBalls };
+        else if (i === 0 && b && b.target != null) x.nrr = { runs: b.target - 1, balls: E.oversOf(match, b) * rules.ballsPerOver };
+        return x;
+      }),
       bat: [].concat(...s.innings.map((inn) => inn.batters.map((b) => Object.assign(who(inn.batting, b.player), {
         runs: b.runs, balls: b.balls, fours: b.fours, sixes: b.sixes, out: !!(b.out && b.out.kind !== "retired"),
       })))),
@@ -33,6 +40,7 @@
     for (const m of matches) {
       const ids = [m.team1_id, m.team2_id], r = ids.map((id) => rows.get(id));
       if (!r[0] || !r[1]) continue;
+      // No result: 1 point each and no net run rate, even when a knockout went to one side.
       if (m.status === "abandoned") { r.forEach((x) => { x.p++; x.nr++; x.pts += 1; }); continue; }
       if (m.status !== "done") continue;
       r.forEach((x) => x.p++);
@@ -42,9 +50,10 @@
       if (!sm || !sm.innings) continue;
       for (const inn of sm.innings) {
         const bat = r[inn.team], bowl = r[1 - inn.team];
-        const balls = inn.allOut ? sm.maxBalls : inn.balls;
-        bat.rf += inn.runs; bat.bf += balls;
-        bowl.ra += inn.runs; bowl.bb += balls;
+        const runs = inn.nrr ? inn.nrr.runs : inn.runs;
+        const balls = inn.nrr ? inn.nrr.balls : inn.allOut ? inn.max || sm.maxBalls : inn.balls;
+        bat.rf += runs; bat.bf += balls;
+        bowl.ra += runs; bowl.bb += balls;
       }
     }
     for (const x of rows.values()) {
@@ -60,7 +69,7 @@
     const bat = new Map(), bowl = new Map(), scores = [], figures = [];
     for (const m of matches) {
       const sm = m.summary;
-      if (m.status !== "done" || !sm) continue;
+      if ((m.status !== "done" && m.status !== "abandoned") || !sm) continue;
       const teamIds = [m.team1_id, m.team2_id];
       const vs = (team) => teamIds[1 - team];
       for (const b of sm.bat) {
@@ -151,7 +160,7 @@
     };
     for (const m of matches) {
       const sm = m.summary;
-      if (m.status !== "done" || !sm) continue;
+      if ((m.status !== "done" && m.status !== "abandoned") || !sm) continue;
       const teamIds = [m.team1_id, m.team2_id];
       for (const b of sm.bat) {
         if (!b.balls && !b.out) continue;

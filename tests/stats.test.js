@@ -137,3 +137,26 @@ test("career adds up a player's matches, per tournament and newest first", () =>
   assert.equal(l.bat.avg, 0);
   assert.equal(St.career(ms, "nobody").matches, 0);
 });
+
+test("rain: NRR uses the cut overs, and the side batting first counts as the par or target - 1", () => {
+  const match = { teams: [team("Tigers"), team("Lions")], battingFirst: 0, rules: { oversPerSide: 4, maxOversPerBowler: 2 } };
+  const o = (r) => Array.from({ length: 6 }, () => ball(r));
+  // Tigers 12 off 2 overs (cut to 2), Lions chase a revised 10 off 2 and win.
+  const ev = [{ t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ...o(1), { t: "bowler", bowler: 1 }, { t: "overs", overs: 2 }, ...o(1),
+    { t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, { t: "overs", overs: 2, target: 10 }, ball(4), ball(6)];
+  let s = E.replay(match, ev);
+  let sm = St.summarize(match, s, null);
+  assert.equal(sm.innings[0].max, 12);
+  assert.deepEqual(sm.innings[0].nrr, { runs: 9, balls: 12 });
+  let rows = St.pointsTable(["A", "B"], [{ team1_id: "A", team2_id: "B", status: "done", winner_team_id: "B", summary: sm }]);
+  // B: 10 off 2 balls (30.00) minus 9 off 12 balls (4.50).
+  assert.equal(rows[0].id, "B");
+  assert.equal(rows[0].nrr.toFixed(2), "25.50");
+  // Par result after 3 balls: Tigers count as the par (4) off those 3 balls.
+  s = E.replay(match, [...ev.slice(0, -2), ball(1), ball(1), ball(1), { t: "par", par: 4 }]);
+  sm = St.summarize(match, s, null);
+  assert.deepEqual(sm.innings[0].nrr, { runs: 4, balls: 3 });
+  // A no result with play still counts for the batting and bowling leaders.
+  const L = St.leaders([{ team1_id: "A", team2_id: "B", status: "abandoned", summary: sm }]);
+  assert.equal(L.runs[0].runs > 0, true);
+});

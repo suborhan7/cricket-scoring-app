@@ -216,6 +216,8 @@ button { cursor: pointer; }
 .t-text .pill { margin-top: 2px; background: var(--paper); color: var(--muted); }
 .t-text .pill-live { background: var(--amber-soft); color: var(--amber); }
 .t-text .pill-done { background: var(--turf-soft); color: var(--turf); white-space: normal; }
+.t-text .pill-post { background: var(--ball-soft); color: var(--ball); }
+.t-text .sched-note { color: var(--amber); font-weight: 600; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 500; border-bottom: 1px solid var(--line); }
 .check:last-of-type { border-bottom: 0; }
 .check input { width: 22px; height: 22px; accent-color: var(--turf); }

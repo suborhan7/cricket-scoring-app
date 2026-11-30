@@ -670,9 +670,11 @@
       const row = (m) => {
         const a = teamById(m.team1_id), b = teamById(m.team2_id);
         const when = m.starts_at ? new Date(m.starts_at).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "Date not set";
-        const pill = m.status === "live" ? `<span class="pill pill-live">LIVE</span>` : m.status === "done" || m.status === "abandoned" ? `<span class="pill pill-done">${esc(m.result_text || (m.status === "abandoned" ? "Abandoned" : "Result"))}</span>` : `<span class="pill">${esc(when)}</span>`;
+        const pill = m.status === "live" ? `<span class="pill pill-live">LIVE</span>` : m.status === "done" || m.status === "abandoned" ? `<span class="pill pill-done">${esc(m.result_text || (m.status === "abandoned" ? "Abandoned" : "Result"))}</span>`
+          : m.status === "postponed" ? `<span class="pill pill-post">Postponed</span>` : `<span class="pill">${esc(when)}</span>`;
+        const note = upcoming(m) && m.schedule_note ? `<small class="sched-note">${esc(m.schedule_note)}</small>` : "";
         return `<li><button class="t-row" data-act="m-open" data-id="${m.id}"><span class="vs">${badge(a)}<b>v</b>${badge(b)}</span>
-          <span class="t-text"><b>${esc(a.short_name)} v ${esc(b.short_name)}</b><small>${esc([m.stage !== "group" ? STAGE_LABEL[m.stage] || "" : "", m.venue].filter(Boolean).join(" · ") || (m.match_no ? "Match " + m.match_no : ""))}</small>${pill}</span></button></li>`;
+          <span class="t-text"><b>${esc(a.short_name)} v ${esc(b.short_name)}</b><small>${esc([m.stage !== "group" ? STAGE_LABEL[m.stage] || "" : "", m.venue].filter(Boolean).join(" · ") || (m.match_no ? "Match " + m.match_no : ""))}</small>${note}${pill}</span></button></li>`;
       };
       // Matchups under each group; played ones stay in place with their result. Knockouts after.
       const groupOf = (m) => { const a = teamById(m.team1_id).group, b = teamById(m.team2_id).group; return m.stage === "group" && a && a === b ? a : null; };
@@ -842,7 +844,7 @@
           <span class="grp-chips">${names.map((g) => `<button class="chip chip-s ${f.pick[tm.id] === g ? "on" : ""}" data-act="grp-put" data-id="${tm.id}" data-g="${g}" aria-label="Group ${g}">${g}</button>`).join("")}</span></li>`).join("")}</ul>
         <p class="muted small">${names.map((g) => `Group ${g}: ${counts[g]}`).join(" · ")}</p>`;
     }
-    const played = T.matches.some((m) => m.stage === "group" && m.status !== "scheduled");
+    const played = T.matches.some((m) => m.stage === "group" && !upcoming(m));
     const small = names.filter((g) => counts[g] === 1);
     const ready = names.length && !left.length && names.every((g) => counts[g] > 0);
     return bar("Groups", "t-open", `data-id="${T.id}"`) + `<section class="wrap stack">
@@ -899,7 +901,7 @@
     let made = 0, gone = 0;
     if (!clear && T.t.kind !== "series") {
       const g = (id) => next[id];
-      const stale = T.matches.filter((m) => m.stage === "group" && m.status === "scheduled" && g(m.team1_id) !== g(m.team2_id));
+      const stale = T.matches.filter((m) => m.stage === "group" && upcoming(m) && g(m.team1_id) !== g(m.team2_id));
       if (stale.length) {
         const del = await sb.from("matches").delete().in("id", stale.map((m) => m.id));
         if (!del.error) { gone = stale.length; T.matches = T.matches.filter((m) => !stale.includes(m)); }
@@ -1218,11 +1220,11 @@
     const side = (m, i) => {
       const id = i ? m.team2_id : m.team1_id, tm = teamById(id);
       const inn = m.summary && m.summary.innings ? m.summary.innings.find((x) => x.team === i) : null;
-      const won = m.winner_team_id === id, lost = m.status === "done" && m.winner_team_id && !won;
+      const won = m.winner_team_id === id, lost = (m.status === "done" || m.status === "abandoned") && m.winner_team_id && !won;
       return `<span class="ko-side ${won ? "won" : ""} ${lost ? "lost" : ""}">${badge(tm)}<b>${esc(tm.short_name)}</b><span class="ko-score">${inn ? `${inn.runs}/${inn.wickets}` : ""}</span></span>`;
     };
     const col = ([label, ms]) => `<div class="ko-round"><h3 class="eyebrow">${label}</h3>${ms.map((m) => `<button class="ko-match" data-act="m-open" data-id="${m.id}">
-        ${side(m, 0)}${side(m, 1)}<small>${m.status === "live" ? `<span class="pill pill-live">LIVE</span>` : m.status === "done" || m.status === "abandoned" ? esc(m.result_text || (m.status === "abandoned" ? "Abandoned" : "")) : m.starts_at ? esc(new Date(m.starts_at).toLocaleDateString([], { day: "numeric", month: "short" })) : "Date not set"}</small></button>`).join("")}</div>`;
+        ${side(m, 0)}${side(m, 1)}<small>${m.status === "live" ? `<span class="pill pill-live">LIVE</span>` : m.status === "done" || m.status === "abandoned" ? esc(m.result_text || (m.status === "abandoned" ? "Abandoned" : "")) : m.status === "postponed" ? "Postponed" : m.starts_at ? esc(new Date(m.starts_at).toLocaleDateString([], { day: "numeric", month: "short" })) : "Date not set"}</small></button>`).join("")}</div>`;
     return `<h2 class="eyebrow">Knockouts</h2><div class="ko">${rounds.map(col).join("")}</div>`;
   }
 
@@ -1418,12 +1420,14 @@
     L.tour.curMatch = m.id;
     const local = S.get(m.id);
     if (local && canScore() && !local.readOnly && !local.handedOver) return ui.openMatch(local);
-    if (m.status === "scheduled") {
+    if (upcoming(m)) {
       // Media managers go straight to the match announcement card.
-      if (!canScore()) return L.tour.roles.length && CSA.studio ? CSA.studio.openVersus(m.id, "tour") : ui.toast("This match hasn't started yet.");
+      if (!canScore()) return L.tour.roles.length && CSA.studio ? CSA.studio.openVersus(m.id, "tour")
+        : ui.toast(m.status === "postponed" ? `Postponed${m.schedule_note ? `: ${m.schedule_note}` : ""}. New date to come.` : "This match hasn't started yet.");
       return startForm(m);
     }
-    if (m.status === "abandoned" && !m.lineups) return ui.toast(m.result_text || "This match was abandoned.");
+    // Called off before a ball: organisers can set a new date and replay it.
+    if (m.status === "abandoned" && !m.lineups) return canScore() ? startForm(m) : ui.toast(m.result_text || "This match was abandoned.");
     await watchMatch(m);
   }
 
@@ -1468,7 +1472,7 @@
         id: m.id, createdAt: Date.now(), teams: [team(m.team1_id, 0), team(m.team2_id, 1)],
         battingFirst: m.batting_first || 0, toss: m.toss || { winner: 0, decision: "bat" }, rules: m.rules && m.rules.oversPerSide ? m.rules : rulesOf(L.tour.t),
         info: { tournament: L.tour && L.tour.t ? L.tour.t.name : null, venue: m.venue || null, startsAt: m.starts_at || null },
-        cloud: { matchId: m.id, tournamentId: m.tournament_id, teamIds: [m.team1_id, m.team2_id], playerIds: m.lineups ? m.lineups.teams.map((x) => x.players) : null },
+        cloud: { matchId: m.id, tournamentId: m.tournament_id, stage: m.stage || null, teamIds: [m.team1_id, m.team2_id], playerIds: m.lineups ? m.lineups.teams.map((x) => x.players) : null },
       },
       events: [],
     };
@@ -1512,9 +1516,12 @@
     const promo = CSA.studio ? `<div class="card stack-s ms-promo"><span class="eyebrow">Match announcement</span>
       <p class="small">${esc(teams[0].short_name)} v ${esc(teams[1].short_name)} · ${esc(when)}${m.venue ? ` · ${esc(m.venue)}` : ""}</p>
       <button class="btn" data-act="ms-card">Make the match card</button>
-      <small class="muted">Set the date and time there. The tournament's sponsors go along the bottom.</small></div>` : "";
+      <small class="muted">The tournament's sponsors go along the bottom.</small></div>` : "";
     return head + `<section class="wrap stack">
+      ${m.status === "abandoned" ? `<p class="break">This match was called off (${esc(m.result_text || "no result")}). Set a new date below to replay it, or start it now.</p>` : ""}
+      ${m.status === "postponed" ? `<p class="break">Postponed${m.schedule_note ? `: ${esc(m.schedule_note)}` : ""}. Set the new date below, or start it now.</p>` : ""}
       ${promo}
+      ${scheduleCard(f, m)}
       ${squad(0)}${squad(1)}
       <fieldset class="card stack-s"><legend class="eyebrow">Toss</legend>
         <div class="chips">${teams.map((t, i) => `<button class="chip ${f.toss === i ? "on" : ""}" data-act="ms-toss" data-i="${i}">${esc(t.name)}</button>`).join("")}</div>
@@ -1523,8 +1530,64 @@
       ${ui.extrasRules.html(f.xr, "ms-xr")}
       ${status(f)}
       <button class="btn btn-primary btn-big" data-act="ms-start" ${f.busy ? "disabled" : ""}>${f.busy ? "Starting…" : "Start scoring"}</button>
-      <button class="btn btn-ghost" data-act="ms-abandon" ${f.busy ? "disabled" : ""}>Called off without a ball bowled</button></section>`;
+      ${m.status === "abandoned" ? "" : `<button class="btn btn-ghost" data-act="ms-abandon" ${f.busy ? "disabled" : ""}>Called off without a ball bowled</button>`}</section>`;
   };
+
+  // A match that hasn't started can move: a new date or ground (rain, ground, teams' request), or be
+  // postponed with the date to come. Followers of the match, teams and tournament get an alert.
+  const upcoming = (m) => m.status === "scheduled" || m.status === "postponed";
+  const SCHED_WHY = ["Rain", "Wet ground", "Ground not available", "Teams' request", "Other"];
+  const localIn = (iso) => { if (!iso) return ""; const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+  const dayText = (iso) => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+
+  function scheduleCard(f, m) {
+    const sc = f.sched || (f.sched = { open: m.status !== "scheduled", at: localIn(m.starts_at), venue: m.venue || "", why: "Rain" });
+    if (!sc.open) return `<button class="btn btn-ghost" data-act="ms-sched-open">Change date or ground, or postpone</button>`;
+    return `<fieldset class="card stack-s"><legend class="eyebrow">${m.status === "abandoned" ? "Replay on a new date" : "Reschedule or postpone"}</legend>
+      <label class="field"><span>New date and time</span><input type="datetime-local" id="ms-when" value="${esc(sc.at)}"></label>
+      <label class="field"><span>Ground (optional)</span><input id="ms-venue" value="${esc(sc.venue)}" maxlength="80"></label>
+      <span class="eyebrow">Why</span><div class="chips">${SCHED_WHY.map((w) => `<button class="chip ${sc.why === w ? "on" : ""}" data-act="ms-why" data-v="${w}">${esc(w)}</button>`).join("")}</div>
+      ${sc.error ? `<p class="error small">${esc(sc.error)}</p>` : ""}
+      <button class="btn btn-primary" data-act="ms-resched" ${sc.busy ? "disabled" : ""}>${sc.busy ? "Saving…" : m.status === "abandoned" ? "Replay on this date" : "Save new date"}</button>
+      ${m.status === "scheduled" ? `<button class="btn" data-act="ms-postpone" ${sc.busy ? "disabled" : ""}>Postpone, new date later</button>` : ""}
+      <small class="muted">Followers of the match, both teams and the tournament get an alert.</small></fieldset>`;
+  }
+
+  async function saveSchedule(postpone) {
+    const f = L.forms.mstart, m = f.match, sc = f.sched;
+    sc.at = (document.getElementById("ms-when") || {}).value || "";
+    sc.venue = ((document.getElementById("ms-venue") || {}).value || "").trim();
+    const at = sc.at ? new Date(sc.at) : null;
+    if (!postpone && (!at || isNaN(at))) { sc.error = "Pick the new date and time."; return ui.render(); }
+    if (postpone && !confirm("Postpone this match? It stays in the fixtures as Postponed until you set a new date.")) return;
+    const teams = `${teamById(m.team1_id).short_name} v ${teamById(m.team2_id).short_name}`;
+    const was = m.starts_at ? new Date(m.starts_at).toLocaleDateString([], { day: "numeric", month: "short" }) : "";
+    const why = sc.why && sc.why !== "Other" ? sc.why.toLowerCase() : "";
+    let upd, title, body;
+    if (postpone) {
+      upd = { status: "postponed", schedule_note: why ? `Postponed: ${why}` : "Postponed" };
+      title = `${teams} postponed`; body = `${why ? `Because of ${why}. ` : ""}The new date will follow.`;
+    } else {
+      const replay = m.status === "abandoned";
+      upd = { status: "scheduled", starts_at: at.toISOString(), venue: sc.venue || null,
+        schedule_note: replay ? `Replay${why ? ` (${why})` : ""}` : was && m.starts_at !== at.toISOString() ? `Moved from ${was}${why ? ` (${why})` : ""}` : m.schedule_note || null };
+      if (replay) Object.assign(upd, { result_text: null, winner_team_id: null, summary: null });
+      title = replay ? `${teams} will be replayed` : `${teams}: new date`;
+      body = `${dayText(upd.starts_at)}${upd.venue ? ` at ${upd.venue}` : ""}.${why ? ` Reason: ${why}.` : ""}`;
+    }
+    sc.busy = true; sc.error = ""; ui.render();
+    let { error } = await sb.from("matches").update(upd).eq("id", m.id);
+    // A database without update 0020 has no schedule_note or Postponed status yet.
+    const old = error && /schedule_note|matches_status_check|violates check/i.test(error.message || "");
+    if (old && !postpone) { delete upd.schedule_note; ({ error } = await sb.from("matches").update(upd).eq("id", m.id)); }
+    sc.busy = false;
+    if (error) { sc.error = old ? "Postponing needs database update 0020. Ask the app admin to run it." : errText(error); return ui.render(); }
+    Object.assign(m, upd);
+    sb.rpc("notify_followers", { m: m.id, ev: "schedule", title, body, key: `schedule:${Date.now()}` }).then(() => {}, () => {});
+    ui.toast(postpone ? "Postponed. It shows in the fixtures until a new date is set." : "New date saved.");
+    L.forms.mstart = null;
+    openTour(L.tour.id, "matches");
+  }
 
   async function startMatch() {
     const f = L.forms.mstart, m = f.match;
@@ -1548,7 +1611,7 @@
     const toss = { winner: f.toss, decision: f.decision };
     f.busy = true; f.error = ""; ui.render();
     const upd = {
-      status: "live", rules, toss, batting_first: battingFirst,
+      status: "live", rules, toss, batting_first: battingFirst, result_text: null, winner_team_id: null,
       lineups: { teams: [m.team1_id, m.team2_id].map((team_id, i) => ({ team_id, players: lineups[i].map((p) => p.id), subs: subs[i].map((p) => p.id) })) },
     };
     const { error } = await sb.from("matches").update(upd).eq("id", m.id);
@@ -1935,6 +1998,10 @@
     "fx-set"(d) { const f = form("fx"); f[d.k] = d.v; f.error = ""; ui.render(); },
     "fx-save": saveFixtures,
     "ms-xr"(d) { ui.extrasRules.pick(L.forms.mstart.xr, d); ui.render(); },
+    "ms-sched-open"() { const f = L.forms.mstart; f.sched.open = true; ui.render(); },
+    "ms-why"(d) { const sc = L.forms.mstart.sched; sc.at = (document.getElementById("ms-when") || {}).value || sc.at; sc.venue = (document.getElementById("ms-venue") || {}).value ?? sc.venue; sc.why = d.v; ui.render(); },
+    "ms-resched"() { return saveSchedule(false); },
+    "ms-postpone"() { return saveSchedule(true); },
     async "ms-abandon"() {
       const f = L.forms.mstart, m = f.match;
       if (!confirm("Mark this match abandoned with no play? Both teams get 1 point.")) return;
