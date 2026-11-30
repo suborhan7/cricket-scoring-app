@@ -470,14 +470,15 @@
     const sps = f.sponsors || [];
     const spRow = (sp, i) => `<div class="sponsor-row">
         ${sp.url ? `<img src="${esc(sp.url)}" alt="Sponsor logo">` : `<span class="logo logo-empty">Logo</span>`}
-        <input data-sponsor-name="${i}" value="${esc(sp.name || "")}" maxlength="40" placeholder="Sponsor name (optional)" aria-label="Sponsor ${i + 1} name">
+        <div class="sp-fields"><input data-sponsor-name="${i}" value="${esc(sp.name || "")}" maxlength="40" placeholder="Sponsor name (optional)" aria-label="Sponsor ${i + 1} name">
+        <button class="chip chip-title ${sp.title ? "on" : ""}" data-act="tnew-sponsor-title" data-i="${i}" aria-pressed="${!!sp.title}">${sp.title ? "★ Title sponsor" : "☆ Make title sponsor"}</button></div>
         <button class="chip-x" data-act="tnew-sponsor-remove" data-i="${i}" aria-label="Remove sponsor">✕</button></div>`;
     const sponsor = `<div class="card stack-s"><span class="eyebrow">Sponsors</span>
         <p class="small">Does this ${f.kind === "series" ? "series" : "tournament"} have sponsors?</p>
         <div class="chips"><button class="chip ${f.hasSponsors === true ? "on" : ""}" data-act="tnew-sponsor" data-v="1">Yes, add logos</button><button class="chip ${f.hasSponsors === false ? "on" : ""}" data-act="tnew-sponsor" data-v="0">No sponsors</button></div>
-        ${f.hasSponsors ? `<small class="muted">Their logos go on every poster made for this ${f.kind === "series" ? "series" : "tournament"}: fifty cards, squads, VS, points table, leaders and the rest. Up to 4.</small>
+        ${f.hasSponsors ? `<small class="muted">Their logos go on every poster made for this ${f.kind === "series" ? "series" : "tournament"}: fifty cards, squads, VS, points table, leaders and the rest. The title sponsor goes big in a top corner, opposite the tournament logo; the others go along the bottom. Up to 5.</small>
         ${sps.map(spRow).join("")}
-        ${sps.length < 4 ? `<label class="btn btn-small file-btn">+ Add sponsor logo<input type="file" accept="image/*" data-sponsor="1" hidden></label>` : ""}` : ""}
+        ${sps.length < 5 ? `<label class="btn btn-small file-btn">+ Add sponsor logo<input type="file" accept="image/*" data-sponsor="1" hidden></label>` : ""}` : ""}
       </div>`;
     return bar(editing ? "Edit tournament" : "New tournament", editing ? "t-open" : "home", editing ? `data-id="${f.editId}"` : "") + `<section class="wrap stack">
       <div class="card stack-s">
@@ -550,7 +551,7 @@
       for (const sp of f.sponsors || []) {
         const logo_path = sp.blob ? await upload("logos", sp.blob) : sp.path || "";
         const name = (sp.name || "").trim().slice(0, 40);
-        if (logo_path || name) list.push(Object.assign(name ? { name } : {}, logo_path ? { logo_path } : {}));
+        if (logo_path || name) list.push(Object.assign(name ? { name } : {}, logo_path ? { logo_path } : {}, sp.title ? { title: true } : {}));
       }
     }
     const on = list.length > 0, first = list[0] || {};
@@ -1931,7 +1932,7 @@
       L.forms.tnew = { editId: t.id, kind: t.kind, name: t.name, short: t.short_name || "", c1: t.primary_color || "#0F7A45", c2: t.secondary_color || "#0E1A14", colorsEdited: true,
         logoUrl: t.logo_path ? publicUrl("logos", t.logo_path) : "", overs: t.overs_per_side, custom: !preset, maxBowler: t.max_overs_per_bowler || Math.ceil(t.overs_per_side / 5),
         handle: t.handle || "", open: t.open_to_requests !== false, fmt: fmtOf(t).type || "groups", go: fmtOf(t).go || 2,
-        sponsors: sponsorsOf(t).map((sp) => ({ name: sp.name || "", path: sp.logo_path || "", url: sp.logo_path ? publicUrl("logos", sp.logo_path) : "" })) };
+        sponsors: sponsorsOf(t).map((sp) => ({ name: sp.name || "", path: sp.logo_path || "", url: sp.logo_path ? publicUrl("logos", sp.logo_path) : "", title: !!sp.title })) };
       L.forms.tnew.hasSponsors = L.forms.tnew.sponsors.length > 0;
       ui.go("tnew");
     },
@@ -1957,6 +1958,8 @@
     "stat-kind"(d) { L.tour.statKind = d.k; ui.render(); },
     "tnew-sponsor"(d) { form("tnew").hasSponsors = d.v === "1"; ui.render(); },
     "tnew-sponsor-remove"(d) { form("tnew").sponsors.splice(+d.i, 1); ui.render(); },
+    // One title sponsor at most: picking one clears the rest; tapping it again makes it a co-sponsor.
+    "tnew-sponsor-title"(d) { const sps = form("tnew").sponsors || [], on = !(sps[+d.i] && sps[+d.i].title); sps.forEach((sp, i) => { sp.title = on && i === +d.i; }); ui.render(); },
     "tnew-open"(d) { form("tnew").open = d.v === "1"; ui.render(); },
     "t-open"(d) { openTour(d.id); },
     async "req-answer"(d) {
@@ -2076,7 +2079,7 @@
     const t = ev.target;
     if (t.dataset.logo) pickLogo(t, form(t.dataset.logo), t.dataset.logo);
     if (t.dataset.sponsor && t.files && t.files[0]) {
-      shrink(t.files[0], 512).then((out) => { const f = form("tnew"); f.sponsors = (f.sponsors || []).concat({ name: "", blob: out.blob, url: out.url }).slice(0, 4); ui.render(); })
+      shrink(t.files[0], 512).then((out) => { const f = form("tnew"); const sps = f.sponsors || []; f.sponsors = sps.concat({ name: "", blob: out.blob, url: out.url, title: !sps.length }).slice(0, 5); ui.render(); })
         .catch(() => ui.toast("That file couldn't be read as an image."));
     }
     if (t.dataset.csv && t.files && t.files[0]) {
