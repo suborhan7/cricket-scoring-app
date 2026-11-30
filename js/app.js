@@ -364,7 +364,7 @@
       action = (rec.handedOver && s.next !== "done"
         ? `<div class="watch watch-col"><p><b>You handed scoring to someone else.</b><br><span class="muted">This phone follows the live score.</span></p>
             <div class="row-2"><button class="btn" data-act="refresh-match">Refresh</button><button class="btn" data-act="resume-cloud">Score here again</button></div></div>`
-        : s.result ? `<p class="result-text">${esc(s.result.text)}</p>` : "") + fanTabs(s);
+        : s.result ? `<p class="result-text">${esc(s.result.text)}</p>` : "") + CSA.ui.fanExtra(rec) + fanTabs(s);
     }
     // The whole pad fits one screen: score on top, keypad and tools at the bottom under the thumb.
     return `<div class="score-screen ${rec.readOnly ? "fan" : ""}"><header class="bar"><button class="icon-btn" data-act="match-back" aria-label="Back">←</button>
@@ -943,6 +943,7 @@
     matchBadge: () => "",
     cardExtra: () => "",
     scoreExtra: () => "",
+    fanExtra: () => "",
     changed: () => {},
     go(screen, extra) { closeSheet(); view = Object.assign({ screen, tab: 0 }, extra || {}); render(); },
     view: () => view,
