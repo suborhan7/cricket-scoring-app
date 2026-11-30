@@ -160,3 +160,16 @@ test("rain: NRR uses the cut overs, and the side batting first counts as the par
   const L = St.leaders([{ team1_id: "A", team2_id: "B", status: "abandoned", summary: sm }]);
   assert.equal(L.runs[0].runs > 0, true);
 });
+
+test("called off with no points gives 0 each; shared gives 1 each (ICC)", () => {
+  const none = { team1_id: "A", team2_id: "B", status: "abandoned", summary: { v: 1, points: "none", innings: [], bat: [], bowl: [] } };
+  const split = { team1_id: "A", team2_id: "C", status: "abandoned", summary: null };
+  const rows = St.pointsTable(["A", "B", "C"], [none, split]);
+  const by = Object.fromEntries(rows.map((r) => [r.id, [r.p, r.nr, r.pts]]));
+  assert.deepEqual(by, { A: [2, 2, 1], B: [1, 1, 0], C: [1, 1, 1] });
+  assert.equal(St.leaders([none]).runs.length, 0);
+  // A match called off during play keeps "none" in its summary.
+  const match = { teams: [team("Tigers"), team("Lions")], battingFirst: 0, rules: { oversPerSide: 2, maxOversPerBowler: 1 } };
+  const s = E.replay(match, [{ t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ball(1), { t: "abandon", points: "none" }]);
+  assert.equal(St.summarize(match, s, null).points, "none");
+});

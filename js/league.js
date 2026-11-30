@@ -1530,7 +1530,11 @@
       ${ui.extrasRules.html(f.xr, "ms-xr")}
       ${status(f)}
       <button class="btn btn-primary btn-big" data-act="ms-start" ${f.busy ? "disabled" : ""}>${f.busy ? "Starting…" : "Start scoring"}</button>
-      ${m.status === "abandoned" ? "" : `<button class="btn btn-ghost" data-act="ms-abandon" ${f.busy ? "disabled" : ""}>Called off without a ball bowled</button>`}</section>`;
+      ${m.status === "abandoned" ? "" : f.callOff ? `<fieldset class="card stack-s"><legend class="eyebrow">Called off without a ball bowled</legend>
+        <p class="small">Share the points?</p>
+        <button class="btn btn-primary" data-act="ms-abandon" data-pts="split" ${f.busy ? "disabled" : ""}>Share the points (1 each)</button>
+        <button class="btn" data-act="ms-abandon" data-pts="none" ${f.busy ? "disabled" : ""}>No points for either team</button></fieldset>`
+        : `<button class="btn btn-ghost" data-act="ms-calloff" ${f.busy ? "disabled" : ""}>Called off without a ball bowled</button>`}</section>`;
   };
 
   // A match that hasn't started can move: a new date or ground (rain, ground, teams' request), or be
@@ -2002,11 +2006,13 @@
     "ms-why"(d) { const sc = L.forms.mstart.sched; sc.at = (document.getElementById("ms-when") || {}).value || sc.at; sc.venue = (document.getElementById("ms-venue") || {}).value ?? sc.venue; sc.why = d.v; ui.render(); },
     "ms-resched"() { return saveSchedule(false); },
     "ms-postpone"() { return saveSchedule(true); },
-    async "ms-abandon"() {
-      const f = L.forms.mstart, m = f.match;
-      if (!confirm("Mark this match abandoned with no play? Both teams get 1 point.")) return;
+    "ms-calloff"() { L.forms.mstart.callOff = true; ui.render(); },
+    async "ms-abandon"(d) {
+      const f = L.forms.mstart, m = f.match, none = d.pts === "none";
       f.busy = true; ui.render();
-      const upd = { status: "abandoned", result_text: "Match abandoned without a ball bowled", winner_team_id: null };
+      // summary.points "none" tells the table to give 0 points each instead of 1.
+      const upd = { status: "abandoned", result_text: `Match abandoned without a ball bowled${none ? " (no points)" : ""}`, winner_team_id: null,
+        summary: none ? { v: 1, points: "none", maxBalls: 0, bpo: 6, innings: [], bat: [], bowl: [] } : null };
       const { error } = await sb.from("matches").update(upd).eq("id", m.id);
       f.busy = false;
       if (error) { f.error = errText(error); return ui.render(); }

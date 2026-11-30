@@ -367,3 +367,18 @@ test("a tie or no result can be settled: boundary count, bowl-out, toss or seed"
   assert.equal(E.replay(m, [...start, ...over6(1), { t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ball(6), ball(6), { t: "decide", team: 0 }]).result.winner, 1);
   assert.deepEqual(E.boundaries(E.replay(m, [...start, ball(4), ball(6), { t: "ball", runs: 4, ran: true }])), [2, 0]);
 });
+
+test("tie: the scorer can share the points; called off: points shared or none", () => {
+  const m = match({ oversPerSide: 1 });
+  const tie = [...start, ...over6(1), { t: "openers", striker: 0, nonStriker: 1, bowler: 0 }, ...over6(1)];
+  let s = E.replay(m, [...tie, { t: "split" }]);
+  assert.equal(s.result.points, "split");
+  assert.equal(s.result.text, "Match tied (points shared)");
+  // Once shared, no super over or decider.
+  assert.equal(E.replay(m, [...tie, { t: "split" }, { t: "superover" }]).result.points, "split");
+  assert.equal(E.replay(m, [...tie, { t: "split" }, { t: "decide", team: 0, how: "toss" }]).result.winner, null);
+  s = E.replay(m, [...start, ball(1), { t: "abandon", points: "none" }]);
+  assert.equal(s.result.points, "none");
+  assert.equal(s.result.text, "No result (no points)");
+  assert.equal(E.replay(m, [...start, ball(1), { t: "abandon", points: "split" }]).result.text, "No result");
+});
