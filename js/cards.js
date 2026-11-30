@@ -277,7 +277,8 @@
         ctx.restore();
       },
       head(label) {
-        logo(ctx, d.images.tournament, d.tournament, 104, 96, 112);
+        logo(ctx, d.images.tournament, d.tournament, 104, 96, 112); d.placed.logo = true;
+        titleSponsor(ctx, d, W - 40 - 220, 20, 220, 160, "right");
         ctx.fillStyle = "#FFFFFF"; skew(ctx, 170, 56, 640, 54, 18); ctx.fill();
         ctx.fillStyle = NAVY; fit(ctx, d.tournament.name.toUpperCase(), 580, 32, 700); text(ctx, d.tournament.name.toUpperCase(), 196, 95);
         if (label) {
@@ -337,7 +338,7 @@
       },
       head(label) {
         ctx.strokeStyle = rgba(INK, 0.5); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(50, 124); ctx.lineTo(W - 50, 124); ctx.stroke();
-        logo(ctx, d.images.tournament, d.tournament, 84, 76, 68);
+        if (!titleOf(d)) logo(ctx, d.images.tournament, d.tournament, 84, 76, 68); // with a title sponsor the top band carries it
         ctx.fillStyle = INK; font(ctx, 20, 700, BODY); spaced(ctx, d.tournament.name.toUpperCase(), 130, 84, 4);
         if (label) spaced(ctx, label.toUpperCase(), W - 50, 84, 4, "right");
         return 170;
@@ -394,8 +395,9 @@
         for (let x = 30; x < W; x += 36) for (let y = 30; y < H; y += 36) ctx.fillRect(x, y, 3, 3);
       },
       head(label) {
-        logo(ctx, d.images.tournament, d.tournament, 96, 92, 96);
-        ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), W - 220, 36, 700); text(ctx, d.tournament.name.toUpperCase(), 160, 92);
+        logo(ctx, d.images.tournament, d.tournament, 96, 92, 96); d.placed.logo = true;
+        const tw = titleSponsor(ctx, d, W - 40 - 300, 20, 300, 160, "right");
+        ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), W - 220 - (tw ? tw + 40 : 0), 36, 700); text(ctx, d.tournament.name.toUpperCase(), 160, 92);
         if (label) { ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 20, 600, BODY); spaced(ctx, label.toUpperCase(), 162, 126, 3); }
         return 176;
       },
@@ -751,7 +753,9 @@
     ctx.fillStyle = ink.sub; font(ctx, 24, 600, BODY); text(ctx, `(${t.overs})`, W - 72, y + rh / 2 + 20, "right");
     // The chasing side sits just above the performers; the target goes in the middle of the gap.
     const perf = [t.topBat, t.topBowl].filter(Boolean), th2 = story ? 190 : 150, ty = bottom - th2 - 10;
-    const cyRow = (perf.length ? ty : bottom) - rh - 26, bs = story ? 400 : 330, block = bs * 0.86 + 100;
+    const cyRow = (perf.length ? ty : bottom) - rh - 26;
+    // The big number shrinks when the card is drawn shorter, so the required rate clears the chasing row.
+    const bs = Math.max(160, Math.min(story ? 400 : 330, (cyRow - (y + rh) - (story ? 60 : 40) - 34 - 90) / 0.86)), block = bs * 0.86 + 100;
     const ck = K.row(40, cyRow, W - 80, rh, { c1: K.style === "A" ? t.chasing.c1 : null, dim: true });
     logo(ctx, d.images.teams[1], t.chasing, 120, cyRow + rh / 2, rh * 0.8);
     ctx.fillStyle = ck.ink; fit(ctx, t.chasing.name.toUpperCase(), 420, story ? 48 : 42, 700); text(ctx, t.chasing.name.toUpperCase(), 186, cyRow + rh / 2 + 14);
@@ -1015,15 +1019,15 @@
 
   // Top corners of a poster: the tournament logo on the left, the title sponsor on the right, both
   // `size` tall with their top at y. Without a title sponsor only the logo is drawn.
-  const BRAND = (H) => (H > 1500 ? 140 : 120);
+  const BRAND = (H) => (H > 1500 ? 190 : 160);
   function brandCorners(ctx, W, d, y, size, inset) {
     const x = inset == null ? 50 : inset;
     tournamentMark(ctx, d, x, y, size);
-    titleSponsor(ctx, d, W - x - 320, y, 320, size, "right");
+    titleSponsor(ctx, d, W - x - 380, y, 380, size, "right");
   }
   // The top-right slot of a header: the title sponsor when there is one, else the co-sponsors as before.
   function headRight(ctx, W, d, x, y, h, dim) {
-    if (titleOf(d)) titleSponsor(ctx, d, x - 320, y, 320, h, "right");
+    if (titleOf(d)) titleSponsor(ctx, d, x - 380, y - 6, 380, Math.round(h * 1.25), "right");
     else sponsorRow(ctx, d, x, y + 14, "right", dim);
   }
   // Whatever a design didn't place: the title sponsor top right, the co-sponsors centred along the foot,
@@ -1032,9 +1036,9 @@
     const story = H > 1500;
     // A tournament card always shows the tournament logo top left, and the title sponsor top right.
     const corner = (x) => { const g = ctx.createRadialGradient(x, 80, 10, x, 80, 260); g.addColorStop(0, "rgba(0,0,0,0.4)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(x - 280, 0, 560, 340); };
-    const sz = story ? 120 : 104;
+    const sz = story ? 170 : 150;
     if (titleOf(d) && !d.placed.logo && (d.images.tournament || d.tournamentId)) { corner(100); tournamentMark(ctx, d, 40, 22, sz); }
-    if (titleOf(d) && !d.placed.title) { corner(W - 100); titleSponsor(ctx, d, W - 40 - 300, 22, 300, sz, "right"); }
+    if (titleOf(d) && !d.placed.title) { corner(W - 100); titleSponsor(ctx, d, W - 40 - 380, 22, 380, sz, "right"); }
     if (coSponsors(d).length && !d.placed.co) {
       const g = ctx.createLinearGradient(0, H - 150, 0, H); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.6)");
       ctx.fillStyle = g; ctx.fillRect(0, H - 150, W, 150);
@@ -1092,10 +1096,10 @@
     ctx.fillStyle = g; ctx.fillRect(0, nameTop - 220, W, 260); ctx.fillStyle = BG; ctx.fillRect(0, nameTop + 40, W, H);
     g = ctx.createLinearGradient(0, 0, 0, 220); g.addColorStop(0, rgba(BG, 0.7)); g.addColorStop(1, rgba(BG, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 220);
     // Header: tournament, match; sponsors on the right.
-    tournamentMark(ctx, d, 60, 46, 112);
-    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 380, 26, 700); text(ctx, d.tournament.name.toUpperCase(), 192, 98);
-    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 193, 128, 2);
-    headRight(ctx, W, d, W - 60, 46, 112, "rgba(255,255,255,0.55)");
+    tournamentMark(ctx, d, 60, 34, 140);
+    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 320, 26, 700); text(ctx, d.tournament.name.toUpperCase(), 222, 98);
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 223, 128, 2);
+    headRight(ctx, W, d, W - 60, 34, 140, "rgba(255,255,255,0.55)");
     // The figures on the left, the other numbers on a strip under them.
     const y = dy * 0.5;
     ctx.fillStyle = acc; font(ctx, 30, 700, BODY); spaced(ctx, t.word, 64, 460 + y, 14); ctx.fillRect(64, 478 + y, 90, 6);
@@ -1142,7 +1146,7 @@
     ctx.fillStyle = "rgba(0,0,0,0.12)"; font(ctx, 560, 700); ctx.save(); ctx.translate(330, H - 50); ctx.rotate(-Math.PI / 2); fit(ctx, t.word, H - 100, 560, 700); ctx.fillText(t.word, 0, 0); ctx.restore();
     ctx.restore();
     ctx.fillStyle = acc; ctx.beginPath(); ctx.moveTo(470, 0); ctx.lineTo(486, 0); ctx.lineTo(396, H); ctx.lineTo(380, H); ctx.fill();
-    tournamentMark(ctx, d, 60, 50, 112);
+    tournamentMark(ctx, d, 60, 36, 140);
     ctx.fillStyle = "#FFFFFF"; font(ctx, 20, 700, BODY); fit(ctx, d.tournament.name.toUpperCase(), edge(186) - 90, 20, 700, BODY, 12); spaced(ctx, d.tournament.name.toUpperCase(), 60, 186, 2);
     ctx.fillStyle = "rgba(255,255,255,0.75)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 60, 214, 2);
     const y = dy * 0.5, colW = edge(800 + y) - 90;
@@ -1194,10 +1198,10 @@
     g = ctx.createLinearGradient(0, foot - 160, 0, foot + 10); g.addColorStop(0, rgba(BG, 0)); g.addColorStop(1, BG);
     ctx.fillStyle = g; ctx.fillRect(0, foot - 160, W, H - foot + 160);
     // Header: tournament and match on the left, sponsors on the right.
-    tournamentMark(ctx, d, 60, 46, 112);
-    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 380, 24, 700); text(ctx, d.tournament.name.toUpperCase(), 192, 96);
-    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 17, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 193, 124, 2);
-    headRight(ctx, W, d, W - 60, 46, 112, "rgba(255,255,255,0.55)");
+    tournamentMark(ctx, d, 60, 34, 140);
+    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 320, 24, 700); text(ctx, d.tournament.name.toUpperCase(), 222, 96);
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 17, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 223, 124, 2);
+    headRight(ctx, W, d, W - 60, 34, 140, "rgba(255,255,255,0.55)");
     // Ribbon, name, result.
     const y = H - 400;
     ctx.fillStyle = acc; ctx.beginPath(); ctx.moveTo(W / 2 - 250, y); ctx.lineTo(W / 2 + 250, y); ctx.lineTo(W / 2 + 228, y + 54); ctx.lineTo(W / 2 - 228, y + 54); ctx.fill();
@@ -1249,10 +1253,10 @@
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     g = ctx.createLinearGradient(0, H - 420, 0, H); g.addColorStop(0, rgba(BG, 0)); g.addColorStop(0.6, rgba(BG, 0.9)); g.addColorStop(1, BG);
     ctx.fillStyle = g; ctx.fillRect(0, H - 420, W, 420);
-    tournamentMark(ctx, d, 60, 46, 112);
-    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 380, 26, 700); text(ctx, d.tournament.name.toUpperCase(), 192, 98);
-    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 193, 128, 2);
-    headRight(ctx, W, d, W - 60, 46, 112, "rgba(255,255,255,0.55)");
+    tournamentMark(ctx, d, 60, 34, 140);
+    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 320, 26, 700); text(ctx, d.tournament.name.toUpperCase(), 222, 98);
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 223, 128, 2);
+    headRight(ctx, W, d, W - 60, 34, 140, "rgba(255,255,255,0.55)");
     const y = dy * 0.5;
     ctx.fillStyle = acc; font(ctx, 26, 700, BODY); spaced(ctx, headingOf(d).text, 64, 310 + y, 8);
     if (first) { ctx.fillStyle = "rgba(255,255,255,0.85)"; fit(ctx, first.toUpperCase(), 560, 46, 500); text(ctx, first.toUpperCase(), 62, 410 + y); }
@@ -1289,7 +1293,7 @@
     ctx.fillStyle = "rgba(0,0,0,0.12)"; ctx.save(); ctx.translate(350, H - 50); ctx.rotate(-Math.PI / 2); fit(ctx, headingOf(d).ghost, H - 100, 520, 700); ctx.fillText(headingOf(d).ghost, 0, 0); ctx.restore();
     ctx.restore();
     ctx.fillStyle = acc; ctx.beginPath(); ctx.moveTo(490, 0); ctx.lineTo(506, 0); ctx.lineTo(416, H); ctx.lineTo(400, H); ctx.fill();
-    tournamentMark(ctx, d, 60, 50, 112);
+    tournamentMark(ctx, d, 60, 36, 140);
     ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 380, 20, 700, BODY, 12); spaced(ctx, d.tournament.name.toUpperCase(), 60, 186, 2);
     ctx.fillStyle = "rgba(255,255,255,0.75)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 60, 214, 2);
     const y = dy * 0.5;
@@ -1329,10 +1333,10 @@
   }
   // Tournament logo, name and match on the left; sponsors on the right.
   function stageHead(ctx, W, d) {
-    tournamentMark(ctx, d, 50, 36, 112);
-    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 380, 24, 700); text(ctx, d.tournament.name.toUpperCase(), 182, 88);
-    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 17, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 183, 116, 2);
-    headRight(ctx, W, d, W - 50, 36, 112, "rgba(255,255,255,0.55)");
+    tournamentMark(ctx, d, 50, 24, 140);
+    ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 320, 24, 700); text(ctx, d.tournament.name.toUpperCase(), 212, 86);
+    ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 17, 600, BODY); spaced(ctx, (d.matchLabel || "").toUpperCase(), 213, 114, 2);
+    headRight(ctx, W, d, W - 50, 24, 140, "rgba(255,255,255,0.55)");
   }
   // Top scorer and best bowling in a row at y.
   function performers(ctx, d, y, acc) {
@@ -1499,14 +1503,14 @@
   }
   // The title block; `side` leaves room for the team logos either side of it.
   function summaryTitle(ctx, W, d, S, side) {
-    const { P, acc, inns, dy } = S, tw = side ? W - 420 : W - 140;
-    if (!side) tournamentMark(ctx, d, W / 2 - 34, 30 + dy, 68);
+    const { P, acc, inns, dy } = S, tw = side || titleOf(d) ? W - 420 : W - 140;
+    if (!side) { if (titleOf(d)) brandCorners(ctx, W, d, 24, 130 + Math.max(0, dy) * 0.2); else tournamentMark(ctx, d, W / 2 - 34, 30 + dy, 68); }
     else inns.forEach((x, k) => {
       const T = teamTones(x.team, d), cx = k ? W - 120 : 120, cy = 150 + dy;
       ctx.beginPath(); ctx.arc(cx, cy, 82, 0, Math.PI * 2); ctx.fillStyle = mix(T.deep, "#000000", 0.25); ctx.fill(); ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 5; ctx.stroke();
       logo(ctx, d.images.teams[k], x.team, cx, cy, 120);
     });
-    ctx.fillStyle = "rgba(255,255,255,0.8)"; fit(ctx, d.tournament.name.toUpperCase(), tw - 60, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, (side ? 92 : 130) + dy, side ? 6 : 8, "center");
+    ctx.fillStyle = "rgba(255,255,255,0.8)"; fit(ctx, d.tournament.name.toUpperCase(), tw - 60, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, Math.max(44, (side ? 92 : 130) + dy), side ? 6 : 8, "center");
     const ty = (side ? 176 : 214) + dy;
     ctx.save(); ctx.translate(W / 2, ty); ctx.transform(1, 0, -0.16, 1, 0, 0); fit(ctx, "MATCH SUMMARY", tw, 88, 700); ctx.textAlign = "center";
     ctx.fillStyle = mix(P.deep, "#000000", 0.45); ctx.fillText("MATCH SUMMARY", 5, 6);
@@ -1671,7 +1675,7 @@
     const BG = mix(P.deep, "#000000", 0.4); ctx.fillStyle = BG; ctx.fillRect(0, 0, W, H);
     const g = ctx.createRadialGradient(W * 0.7, 200, 40, W * 0.7, 200, 1100); g.addColorStop(0, rgba(P.base, 0.75)); g.addColorStop(1, rgba(BG, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     // Tournament logo and title sponsor in the top corners; the title moves down to clear them.
-    const bs = BRAND(H), sh = 64;
+    const bs = BRAND(H), sh = 104;
     brandCorners(ctx, W, d, 30 + hy * 0.5, bs);
     ctx.fillStyle = acc; fit(ctx, d.tournament.name.toUpperCase(), titleOf(d) ? W - 820 : W - 460, 26, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, 30 + hy * 0.5 + bs / 2 + 10, titleOf(d) ? 6 : 12, "center");
     ctx.save(); ctx.translate(W / 2, 200 + hy + sh); if (italic) ctx.transform(1, 0, -0.18, 1, 0, 0);
@@ -1976,7 +1980,7 @@
       const g = ctx.createRadialGradient(k ? W - 120 : 120, 220 + dy, 10, k ? W - 120 : 120, 220 + dy, 300); g.addColorStop(0, rgba(tp.base, 0.8)); g.addColorStop(1, rgba(tp.base, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, 300 + dy);
       if (cap) bust(ctx, cap, k ? W - 140 : 140, 300 + dy, 260); ctx.restore();
     });
-    ctx.fillStyle = acc; fit(ctx, d.tournament.name.toUpperCase(), 420, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, 74 + dy, 8, "center");
+    ctx.fillStyle = acc; fit(ctx, d.tournament.name.toUpperCase(), 420, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, Math.max(44, 74 + dy), 8, "center");
     ctx.fillStyle = "#FFFFFF"; font(ctx, 104, 700); text(ctx, "PLAYING", W / 2, 176 + dy, "center"); ctx.fillStyle = acc; font(ctx, 84, 700); text(ctx, "XI", W / 2, 256 + dy, "center");
     const top = 300 + dy, hh = 92;
     lu.teams.forEach((t, k) => {
@@ -2075,7 +2079,7 @@
     const parts = cap.name.split(" "), first = parts.length > 1 ? parts[0] : "", last = parts.length > 1 ? parts.slice(1).join(" ") : parts[0];
     ctx.fillStyle = "#FFFFFF"; if (first) { fit(ctx, first.toUpperCase(), 330, 44, 600); text(ctx, first.toUpperCase(), 40, H - 96); } fit(ctx, last.toUpperCase(), 330, 72, 700); text(ctx, last.toUpperCase(), 40, H - 34);
     const X = 470, dy = (H - 1350) * 0.2;
-    ctx.fillStyle = T.acc; fit(ctx, d.tournament.name.toUpperCase(), W - X - 40, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), X, 76 + dy, 6);
+    ctx.fillStyle = T.acc; fit(ctx, d.tournament.name.toUpperCase(), W - X - 40, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), X, Math.max(44, 76 + dy), 6);
     ctx.fillStyle = "#FFFFFF"; font(ctx, 110, 700); text(ctx, "SQUAD", X, 190 + dy);
     ctx.fillStyle = "rgba(255,255,255,0.75)"; fit(ctx, (sq.team.name || "").toUpperCase(), W - X - 40, 40, 700); text(ctx, (sq.team.name || "").toUpperCase(), X, 244 + dy);
     const rest = sq.players.map((p, i) => [p, imgs[i]]).filter(([p]) => p !== cap).slice(0, H > 1500 ? 29 : 23), rs = 290 + dy, sp = vsSponsors(ctx, d, H, W - 40, "right"), rh = Math.min(H > 1500 ? 90 : 70, (H - 60 - sp - rs) / Math.max(1, rest.length));
@@ -2445,7 +2449,7 @@
     });
   }
   const awardBadges = (a) => (a.badges && a.badges.length ? a.badges : [[a.badge || "", a.badgeLabel || ""]]).slice(0, 2);
-  function awardHead(ctx, W, d, y, acc) {
+  function awardHead(ctx, W, d, y, acc) { y = Math.max(44, y);
     ctx.fillStyle = acc; fit(ctx, d.tournament.name.toUpperCase(), W - 160, 24, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, y, 10, "center");
     if (!titleOf(d)) sponsorRow(ctx, d, W - 50, y - 6, "right", "rgba(255,255,255,0.55)");
   }
@@ -2489,12 +2493,13 @@
     g = ctx.createLinearGradient(0, H - 560, 0, H - 300); g.addColorStop(0, rgba(BG, 0)); g.addColorStop(1, BG); ctx.fillStyle = g; ctx.fillRect(0, H - 560, W, 560);
     const gold = ctx.createLinearGradient(0, 0, W, 0); gold.addColorStop(0, "#FFE9A3"); gold.addColorStop(0.5, A.gold); gold.addColorStop(1, "#B8860B");
     ctx.fillStyle = gold; ctx.fillRect(0, 0, W, 10); ctx.fillRect(0, H - 10, W, 10);
-    ctx.fillStyle = A.gold; fit(ctx, d.tournament.name.toUpperCase(), 520, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), 60, 90 + dy * 0.15, 8);
+    ctx.fillStyle = A.gold; fit(ctx, d.tournament.name.toUpperCase(), 520, 22, 600); spaced(ctx, d.tournament.name.toUpperCase(), 60, Math.max(44, 90 + dy * 0.15), 8);
     if (!titleOf(d)) sponsorRow(ctx, d, W - 50, 84, "right", "rgba(255,255,255,0.55)");
     ctx.fillStyle = "#FFFFFF"; font(ctx, 34, 700, BODY); spaced(ctx, a.k1 || "", 62, 170 + dy * 0.15, 8);
     ctx.fillStyle = gold; fit(ctx, a.k2 || "", W * 0.62, 130, 700); text(ctx, a.k2 || "", 56, 290 + dy * 0.15);
     // The seal.
-    const B = awardBadges(a), sx = 190, sr = B.length > 1 ? 104 : 120, sy0 = (B.length > 1 ? 470 : 500) + dy * 0.3;
+    const B = awardBadges(a), sx = 190, sTop = 330 + dy * 0.15, sBot = H - 390, sr = Math.min(B.length > 1 ? 104 : 120, (sBot - sTop - 30 * (B.length - 1)) / (2 * B.length)), sy0 = Math.min((B.length > 1 ? 470 : 500) + dy * 0.3, sTop + sr + Math.max(0, (sBot - sTop - B.length * 2 * sr - 30 * (B.length - 1)) / 2));
+    // Seals shrink to fit when the poster is drawn shorter to make room for sponsor bands.
     B.forEach(([v, l], i) => {
       const sy = sy0 + i * (sr * 2 + 30); ctx.save(); ctx.translate(sx, sy); ctx.beginPath(); for (let k = 0; k < 48; k++) { const rr = k % 2 ? sr : sr * 0.9, an = (k / 48) * Math.PI * 2; ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); } ctx.closePath(); ctx.fillStyle = gold; ctx.fill(); ctx.restore();
       ctx.beginPath(); ctx.arc(sx, sy, sr * 0.74, 0, 7); ctx.strokeStyle = "rgba(26,20,5,0.5)"; ctx.lineWidth = 3; ctx.stroke();
@@ -2564,7 +2569,7 @@
     if (T.red) { const g2 = ctx.createRadialGradient(0, 160, 20, 0, 160, 700); g2.addColorStop(0, rgba(T.P.base, 0.55)); g2.addColorStop(1, rgba(T.P.base, 0)); ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H); }
     ctx.save(); ctx.translate(W / 2, cy); for (let i = 0; i < 40; i++) { ctx.rotate(Math.PI / 20); ctx.fillStyle = i % 2 ? "rgba(255,255,255,0.03)" : rgba(M[1], 0.07); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-55, -1500); ctx.lineTo(55, -1500); ctx.fill(); } ctx.restore();
     confetti(ctx, W, H, [M[1], T.hi === T.tp.base ? T.acc : T.hi, "#FFFFFF", T.base], 90, H * 0.75);
-    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), W - 160, 26, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, 78 + dy * 0.15, 10, "center");
+    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), W - 160, 26, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, Math.max(44, 78 + dy * 0.15), 10, "center");
     champTitle(ctx, W / 2, 230 + dy * 0.2, (c.title || "Champions").toUpperCase(), 150, W - 80, M);
     ctx.beginPath(); ctx.arc(W / 2, cy, r, 0, 7); ctx.fillStyle = rgba(mix(T.deep, "#000000", 0.3), 0.85); ctx.fill();
     ctx.strokeStyle = rgba(M[1], 0.3); ctx.lineWidth = 34; ctx.stroke(); ctx.strokeStyle = metalGrad(ctx, M, W / 2 - r, cy - r, W / 2 + r, cy + r); ctx.lineWidth = 10; ctx.stroke();
@@ -2608,7 +2613,7 @@
     ctx.fillStyle = "rgba(255,255,255,0.06)"; font(ctx, 520, 700); text(ctx, c.team.short || "", W + 30, H * 0.62, "right");
     if (cap) bust(ctx, cap, W * 0.72, H - 250, 780 + dy * 0.6); else logo(ctx, d.images.teams[0], c.team, W * 0.68, H * 0.48, 460);
     g = ctx.createLinearGradient(0, H - 520, 0, H - 230); g.addColorStop(0, rgba(BG, 0)); g.addColorStop(1, BG); ctx.fillStyle = g; ctx.fillRect(0, H - 520, W, 520);
-    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), 560, 24, 600); spaced(ctx, d.tournament.name.toUpperCase(), 60, 90 + dy * 0.15, 8);
+    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), 560, 24, 600); spaced(ctx, d.tournament.name.toUpperCase(), 60, Math.max(44, 90 + dy * 0.15), 8);
     if (cap) logo(ctx, d.images.teams[0], c.team, 120, 220 + dy * 0.2, 130);
     const words = (c.title || "Champions").toUpperCase().split(" ");
     words.forEach((w, i) => champTitle(ctx, 56, (cap ? 420 : 300) + dy * 0.25 + i * 120, w, 140, W * 0.5, M, "left"));
@@ -2631,7 +2636,7 @@
     ctx.save(); ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px + pw, 0); ctx.lineTo(px + pw, ph); ctx.lineTo(W / 2, ph + cut); ctx.lineTo(px, ph); ctx.closePath();
     const gp = ctx.createLinearGradient(0, 0, 0, ph + cut); gp.addColorStop(0, T.base); gp.addColorStop(1, mix(T.deep, "#000000", 0.25)); ctx.fillStyle = gp; ctx.shadowColor = "rgba(0,0,0,0.5)"; ctx.shadowBlur = 40; ctx.fill(); ctx.restore();
     ctx.beginPath(); ctx.moveTo(px + 16, 0); ctx.lineTo(px + 16, ph - 8); ctx.lineTo(W / 2, ph + cut - 26); ctx.lineTo(px + pw - 16, ph - 8); ctx.lineTo(px + pw - 16, 0); ctx.strokeStyle = metalGrad(ctx, M, 0, 0, 0, ph); ctx.lineWidth = 6; ctx.stroke();
-    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), pw - 80, 24, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, 90 + dy * 0.1, 8, "center");
+    ctx.fillStyle = M[1]; fit(ctx, d.tournament.name.toUpperCase(), pw - 80, 24, 600); spaced(ctx, d.tournament.name.toUpperCase(), W / 2, Math.max(44, 90 + dy * 0.1), 8, "center");
     champTitle(ctx, W / 2, 230 + dy * 0.15, (c.title || "Champions").toUpperCase(), 118, pw - 60, M);
     if (c.season) { ctx.fillStyle = "#FFFFFF"; font(ctx, 26, 700, BODY); spaced(ctx, c.season, W / 2 + 4, 284 + dy * 0.15, 10, "center"); }
     logo(ctx, d.images.teams[0], c.team, W / 2, 330 + dy * 0.2 + (ph - 330 - dy * 0.2) / 2 + 20, Math.min(pw - 120, ph - 380));
@@ -2676,7 +2681,7 @@
     });
   }
   function careerHeader(ctx, W, d, y, right) {
-    tournamentMark(ctx, d, 60, y, 72);
+    if (!titleOf(d)) tournamentMark(ctx, d, 60, y, 72);
     ctx.fillStyle = "#FFFFFF"; fit(ctx, d.tournament.name.toUpperCase(), 520, 26, 700); text(ctx, d.tournament.name.toUpperCase(), 150, y + 34);
     ctx.fillStyle = "rgba(255,255,255,0.6)"; font(ctx, 18, 600, BODY); spaced(ctx, (d.career.scope || "").toUpperCase(), 151, y + 62, 2);
     if (right !== false) sponsorRow(ctx, d, W - 60, y + 10, "right", "rgba(255,255,255,0.55)");
@@ -2823,9 +2828,10 @@
     // the foot takes the co-sponsors, so nothing on the poster sits under them. The poster isn't scaled.
     const story = H > 1500, needTop = !!titleOf(d) && !d.placed.logo, needBot = coSponsors(d).length > 0 && !d.placed.co;
     if (needTop || needBot) {
-      const top = needTop ? (story ? 176 : 150) : 0, bot = needBot ? (story ? 130 : 112) : 0;
-      d.placed = {};
-      const inner = drawCard(kind, d, W, H - top - bot, style), ih = H - top - bot, placed = d.placed;
+      const top = needTop ? (story ? 236 : 190) : 0, bot = needBot ? (story ? 130 : 112) : 0;
+      // With a top band the tournament name moves into the band, so the poster leaves it out.
+      const dd = top ? Object.assign({}, d, { tournament: Object.assign({}, d.tournament, { name: "" }), placed: {} }) : Object.assign(d, { placed: {} });
+      const inner = drawCard(kind, dd, W, H - top - bot, style), ih = H - top - bot, placed = dd.placed;
       cv = canvas(W, H); const ctx = cv.getContext("2d");
       ctx.drawImage(inner, 0, top);
       // The bands continue the poster's own top and bottom edges, a little darker.
@@ -2834,7 +2840,8 @@
         const g = ctx.createLinearGradient(0, 0, 0, top + 30); g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(0.8, "rgba(0,0,0,0.25)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, top + 30);
         const sz = top - (story ? 44 : 36);
         d.placed = {}; tournamentMark(ctx, d, 44, (top - sz) / 2, sz);
-        titleSponsor(ctx, d, W - 44 - 320, (top - sz) / 2, 320, sz, "right");
+        const tw = titleSponsor(ctx, d, W - 44 - 400, (top - sz) / 2, 400, sz, "right"), lx = 44 + sz + 24, rx = W - 44 - tw - 24, nm = (d.tournament.name || "").toUpperCase();
+        if (nm && rx - lx > 160) { ctx.fillStyle = "#FFFFFF"; fit(ctx, nm, rx - lx, story ? 40 : 34, 700); text(ctx, nm, (lx + rx) / 2, top / 2 + (story ? 14 : 12), "center"); }
       }
       if (bot) {
         ctx.save(); ctx.beginPath(); ctx.rect(0, top + ih, W, bot); ctx.clip(); ctx.filter = "blur(60px)"; ctx.drawImage(inner, 0, ih - 4, W, 4, -100, top + ih - 60, W + 200, bot + 160); ctx.restore();
