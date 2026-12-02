@@ -28,7 +28,10 @@
     if (!atHome() && !guard) { history.pushState({ csaBack: 1 }, "", location.href); guard = true; }
     else if (atHome() && guard) { guard = false; skip++; history.back(); }
   }
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", (e) => {
+    // A link opened while the app is already open (#/m/..., #/t/..., an invite) is a new page, not a
+    // back step: leave the address alone so the link handlers open it.
+    if (!e.state && /^#\/(m|t|@|alerts|takeover|tjoin|tmjoin|claim|score)\b/.test(location.hash)) { guard = false; return; }
     // Links like #/t/... were read when they were opened; going back must not open them again.
     if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
     if (skip) { skip--; sync(); return; }
