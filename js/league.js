@@ -2097,6 +2097,8 @@
       const f = L.forms.mstart;
       if (t.checked && f.picked[i].filter(Boolean).length >= XI_MAX) { t.checked = false; return ui.toast(`Only ${XI_MAX} can play. Untick someone first.`); }
       f.picked[i][j] = t.checked;
+      // A "pick 9 to 11" warning from an earlier try goes once the XI changes.
+      if (/playing XI/.test(f.error || "")) f.error = "";
       // Someone moved into the XI can't also be the 12th or 13th man.
       if (t.checked) f.subs[i] = f.subs[i].map((k) => (k === j ? null : k));
       ui.render();
